@@ -1,0 +1,25 @@
+import { Routes } from '@angular/router';
+
+export const routes: Routes = [
+  {
+    path: '',
+    title: 'Home | whatscooking',
+    loadComponent: () => import('./features/home/home').then((m) => m.Home),
+  },
+  {
+    path: 'recipes',
+    title: 'Recipes | whatscooking',
+    loadComponent: () => import('./features/recipes/recipes').then((m) => m.Recipes),
+  },
+  {
+    path: 'favorites',
+    title: 'Favorites | whatscooking',
+    loadComponent: () => import('./features/favorites/favorites').then((m) => m.Favorites),
+  },
+  {
+    path: 'profile',
+    title: 'Profile | whatscooking',
+    loadComponent: () => import('./features/profile/profile').then((m) => m.Profile),
+  },
+  { path: '**', redirectTo: '' },
+];
