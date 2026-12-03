@@ -1,2 +1,32 @@
 # MRS2026
 A full stack web app for recipe management and cooking
+
+## What's Cooking (whatscooking)
+
+- `backend/`: Spring Boot (Java 17), Spring Data JPA, Lombok, H2
+- `frontend/`: Angular with Angular Material 3
+
+## Run locally
+
+Backend, on http://localhost:8080:
+
+```sh
+cd backend
+./mvnw spring-boot:run     # Windows: .\mvnw.cmd spring-boot:run
+```
+
+Frontend, on http://localhost:4200 (requests to `/api` are proxied to the backend):
+
+```sh
+cd frontend
+npm install
+npm start
+```
+
+## Test
+From the repository root (in a POSIX shell such as Git Bash):
+
+```sh
+(cd backend && ./mvnw test)
+(cd frontend && npm test -- --watch=false)
+```
