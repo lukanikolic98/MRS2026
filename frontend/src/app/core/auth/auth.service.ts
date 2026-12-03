@@ -23,4 +23,8 @@ export class AuthService {
   register(request: RegisterRequest): Observable<RegisteredUser> {
     return this.http.post<RegisteredUser>('/api/auth/register', request);
   }
+
+  activate(token: string): Observable<void> {
+    return this.http.post<void>('/api/auth/activate', { token });
+  }
 }

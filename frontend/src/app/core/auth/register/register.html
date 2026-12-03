@@ -3,7 +3,8 @@
     <mat-card-content class="done" role="status">
       <mat-icon aria-hidden="true">check_circle</mat-icon>
       <h1>Account created</h1>
-      <p>Welcome, {{ user.username }}. Your account is pending activation.</p>
+      <p>Welcome, {{ user.username }}. We sent an activation link to {{ user.email }}.</p>
+      <p>Open it to activate your account.</p>
     </mat-card-content>
   } @else {
     <mat-card-content>

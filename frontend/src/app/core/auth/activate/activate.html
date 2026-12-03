@@ -1,0 +1,28 @@
+<mat-card appearance="outlined">
+  <mat-card-content aria-live="polite">
+    @switch (status()) {
+      @case ('activating') {
+        <mat-spinner diameter="48" aria-label="Activating"></mat-spinner>
+        <h1>Activating your account…</h1>
+      }
+      @case ('activated') {
+        <mat-icon aria-hidden="true">check_circle</mat-icon>
+        <h1>Account activated</h1>
+        <p>Your account is now active.</p>
+        <a matButton="filled" routerLink="/">Go to home</a>
+      }
+      @case ('invalid') {
+        <mat-icon class="problem" aria-hidden="true">link_off</mat-icon>
+        <h1>This link doesn't work</h1>
+        <p>It is invalid, expired or already used.</p>
+        <a matButton="filled" routerLink="/">Go to home</a>
+      }
+      @case ('failed') {
+        <mat-icon class="problem" aria-hidden="true">error</mat-icon>
+        <h1>Activation failed</h1>
+        <p>We couldn't reach the server.</p>
+        <button matButton="filled" type="button" (click)="activate()">Try again</button>
+      }
+    }
+  </mat-card-content>
+</mat-card>

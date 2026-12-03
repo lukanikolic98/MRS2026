@@ -11,12 +11,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.whatscooking.model.Role;
 import com.whatscooking.model.User;
+import com.whatscooking.repository.ActivationTokenRepository;
 import com.whatscooking.repository.UserRepository;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:registration")
@@ -32,8 +35,15 @@ class RegistrationTests {
 	@Autowired
 	private PasswordEncoder passwordEncoder;
 
+	@Autowired
+	private ActivationTokenRepository tokens;
+
+	@MockitoBean
+	private JavaMailSender mailSender;
+
 	@BeforeEach
 	void clearUsers() {
+		tokens.deleteAll();
 		users.deleteAll();
 	}
 

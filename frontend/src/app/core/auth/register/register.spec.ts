@@ -62,7 +62,21 @@ describe('Register', () => {
     request.flush({ id: 1, username: 'chef', email: 'chef@example.com', role: 'ROLE_USER' });
     await settle();
 
-    expect(element.textContent).toContain('pending activation');
+    expect(element.textContent).toContain('activation link to chef@example.com');
+  });
+
+  it('should explain when the activation email could not be sent', async () => {
+    await submit('chef', 'chef@example.com', 'secret123', 'secret123');
+
+    http
+      .expectOne('/api/auth/register')
+      .flush(
+        { errors: { form: 'We could not send the activation email.' } },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+    await settle();
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('activation email');
   });
 
   it('should show a taken username under its field', async () => {

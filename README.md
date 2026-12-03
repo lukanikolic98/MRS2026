@@ -15,6 +15,10 @@ cd backend
 ./mvnw spring-boot:run     # Windows: .\mvnw.cmd spring-boot:run
 ```
 
+Email: activation links are sent to [Mailpit](https://mailpit.axllent.org/), a local test inbox.
+Start `mailpit` before registering and read the emails at http://localhost:8025.
+Without it, registration fails.
+
 Frontend, on http://localhost:4200 (requests to `/api` are proxied to the backend):
 
 ```sh

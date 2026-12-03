@@ -137,7 +137,7 @@ export class Register {
       control.markAsTouched();
     }
     if (rejected.length === 0) {
-      this.failure.set('Registration failed. Please try again.');
+      this.failure.set(messages['form'] ?? 'Registration failed. Please try again.');
     }
   }
 }
