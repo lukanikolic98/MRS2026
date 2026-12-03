@@ -33,6 +33,8 @@ export class Navbar {
   ]);
 
   protected logout(): void {
-    this.auth.logout().subscribe(() => this.router.navigateByUrl('/login'));
+    // Replacing the current entry keeps the page being left out of the history.
+    const leave = () => this.router.navigateByUrl('/login', { replaceUrl: true });
+    this.auth.logout().subscribe({ next: leave, error: leave });
   }
 }

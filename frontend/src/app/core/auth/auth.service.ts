@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, catchError, of, tap } from 'rxjs';
+import { Observable, catchError, finalize, of, shareReplay, tap, throwError } from 'rxjs';
 
 export interface RegisterRequest {
   username: string;
@@ -27,7 +27,9 @@ export class AuthService {
 
   private readonly user = signal<User | null>(null);
 
-  /** The logged-in user, or null. The token itself is in a cookie that scripts cannot read. */
+  private pendingRefresh?: Observable<User>;
+
+  /** The logged-in user, or null. The tokens are in cookies that scripts cannot read. */
   readonly currentUser = this.user.asReadonly();
 
   login(request: LoginRequest): Observable<User> {
@@ -36,8 +38,30 @@ export class AuthService {
       .pipe(tap((user) => this.user.set(user)));
   }
 
+  /** Forgets the user even if the server cannot be reached. */
   logout(): Observable<void> {
-    return this.http.post<void>('/api/auth/logout', null).pipe(tap(() => this.user.set(null)));
+    const forget = () => this.user.set(null);
+    return this.http
+      .post<void>('/api/auth/logout', null)
+      .pipe(tap({ next: forget, error: forget }));
+  }
+
+  /**
+   * Continues the session using the refresh token. Callers share one request, because each
+   * refresh token works only once.
+   */
+  refresh(): Observable<User> {
+    return (this.pendingRefresh ??= this.http.post<User>('/api/auth/refresh', null).pipe(
+      tap((user) => this.user.set(user)),
+      catchError((error: HttpErrorResponse) => {
+        if (error.status === 401) {
+          this.user.set(null);
+        }
+        return throwError(() => error);
+      }),
+      finalize(() => (this.pendingRefresh = undefined)),
+      shareReplay(1),
+    ));
   }
 
   /** Asks the server who the cookie belongs to. Also fetches the CSRF cookie. */

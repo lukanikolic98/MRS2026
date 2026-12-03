@@ -32,7 +32,7 @@ public class SecurityConfig {
 				.authorizeHttpRequests(requests -> requests
 						.requestMatchers(HttpMethod.GET, "/api/health").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/activate",
-								"/api/auth/login", "/api/auth/logout")
+								"/api/auth/login", "/api/auth/refresh", "/api/auth/logout")
 						.permitAll()
 						// The local database viewer, which has its own login form
 						.requestMatchers("/h2-console/**").permitAll()

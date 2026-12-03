@@ -38,10 +38,14 @@ class LoginTests {
 	private ActivationTokenRepository tokens;
 
 	@Autowired
+	private com.whatscooking.repository.RefreshTokenRepository refreshTokens;
+
+	@Autowired
 	private PasswordEncoder passwordEncoder;
 
 	@BeforeEach
 	void createUsers() {
+		refreshTokens.deleteAll();
 		tokens.deleteAll();
 		users.deleteAll();
 		save("chef", "chef@example.com", true);
@@ -57,7 +61,7 @@ class LoginTests {
 				.andExpect(cookie().httpOnly("access_token", true))
 				.andExpect(cookie().path("access_token", "/api"))
 				.andExpect(cookie().sameSite("access_token", "Strict"))
-				.andExpect(cookie().maxAge("access_token", 3600));
+				.andExpect(cookie().maxAge("access_token", 900));
 	}
 
 	@Test

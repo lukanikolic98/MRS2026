@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 
+import { authGuard, guestGuard } from './core/auth/auth.guards';
+
 export const routes: Routes = [
   {
     path: '',
@@ -14,16 +16,19 @@ export const routes: Routes = [
   {
     path: 'favorites',
     title: 'Favorites | whatscooking',
+    canActivate: [authGuard],
     loadComponent: () => import('./features/favorites/favorites').then((m) => m.Favorites),
   },
   {
     path: 'profile',
     title: 'Profile | whatscooking',
+    canActivate: [authGuard],
     loadComponent: () => import('./features/profile/profile').then((m) => m.Profile),
   },
   {
     path: 'register',
     title: 'Sign up | whatscooking',
+    canActivate: [guestGuard],
     loadComponent: () => import('./core/auth/register/register').then((m) => m.Register),
   },
   {
@@ -34,6 +39,7 @@ export const routes: Routes = [
   {
     path: 'login',
     title: 'Log in | whatscooking',
+    canActivate: [guestGuard],
     loadComponent: () => import('./core/auth/login/login').then((m) => m.Login),
   },
   { path: '**', redirectTo: '' },
