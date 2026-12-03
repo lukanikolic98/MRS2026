@@ -1,0 +1,126 @@
+:host {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+mat-toolbar {
+  gap: 8px;
+  background: var(--mat-sys-surface-container);
+  height: 72px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
+.logo {
+  border-radius: 50%;
+  transition:
+    transform 200ms ease,
+    filter 200ms ease;
+}
+
+.brand:hover .logo {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 4px 6px rgb(255 90 54 / 45%));
+}
+
+/* Thin, single-line script lettering with a warm gradient. */
+.wordmark {
+  font:
+    400 2.25rem/1.4 'Sacramento',
+    cursive;
+  /* Solid fallback for browsers that cannot clip a gradient to text. */
+  color: var(--mat-sys-primary);
+  background: linear-gradient(90deg, #f57c00, #ff5a36, #d81e5b);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  /* Sacramento has one weight, so a hairline stroke, filled by the same gradient, thickens it. */
+  -webkit-text-stroke: 0.6px transparent;
+  padding: 0.2em 6px 0.1em 2px;
+  position: relative;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo {
+    transition: none;
+  }
+}
+
+nav {
+  display: flex;
+  margin-left: auto;
+  gap: 4px;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.username {
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: var(--mat-sys-label-large);
+}
+
+.active {
+  background: var(--mat-sys-secondary-container);
+}
+
+/* Narrow screens show icons only; the links keep their aria-label. */
+@media (max-width: 999px) {
+  .label {
+    display: none;
+  }
+
+  nav a,
+  .account a,
+  .account button {
+    min-width: 48px;
+    padding: 0 12px;
+  }
+
+  nav mat-icon,
+  .account mat-icon {
+    margin: 0;
+  }
+}
+
+/* On phones only the logo fits next to the links. */
+@media (max-width: 599px) {
+  .wordmark {
+    display: none;
+  }
+}
+
+/* The narrowest phones need tighter buttons to keep everything on one line. */
+@media (max-width: 479px) {
+  mat-toolbar {
+    padding: 0 8px;
+  }
+
+  .logo {
+    width: 40px;
+    height: 40px;
+  }
+
+  nav,
+  .account {
+    gap: 0;
+  }
+
+  nav a,
+  .account a,
+  .account button {
+    min-width: 40px;
+    padding: 0 8px;
+  }
+}

@@ -1,0 +1,32 @@
+mat-card {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 8px;
+}
+
+h1 {
+  font: var(--mat-sys-headline-medium);
+  text-align: center;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.failure {
+  color: var(--mat-sys-error);
+  margin: 0;
+}
+
+.done {
+  text-align: center;
+}
+
+.done mat-icon {
+  width: 48px;
+  height: 48px;
+  font-size: 48px;
+  color: var(--mat-sys-primary);
+}
