@@ -65,6 +65,12 @@ public class ApiExceptionHandler {
 		return new ErrorResponse(Map.of("form", "Activate your account first, using the link we emailed you"));
 	}
 
+	@ExceptionHandler(InvalidRefreshTokenException.class)
+	@ResponseStatus(HttpStatus.UNAUTHORIZED)
+	ErrorResponse sessionEnded() {
+		return new ErrorResponse(Map.of("form", "Your session has ended. Log in again."));
+	}
+
 	/** Backstop for two registrations racing past the uniqueness checks. */
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	@ResponseStatus(HttpStatus.CONFLICT)

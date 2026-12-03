@@ -51,6 +51,22 @@ describe('Login', () => {
     expect(TestBed.inject(AuthService).currentUser()?.username).toBe('chef');
   });
 
+  for (const [returnUrl, destination] of [
+    ['/profile', '/profile'],
+    ['//evil.example', '/'],
+    ['https://evil.example', '/'],
+  ]) {
+    it(`should go to ${destination} when asked to return to ${returnUrl}`, () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      fixture.componentRef.setInput('returnUrl', returnUrl);
+
+      submit('chef', 'secret123');
+      http.expectOne('/api/auth/login').flush({ id: 1, username: 'chef' });
+
+      expect(navigate).toHaveBeenCalledWith(destination);
+    });
+  }
+
   it('should show the error for the whole form, not for one field', () => {
     submit('chef', 'wrong');
 

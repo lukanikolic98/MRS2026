@@ -4,6 +4,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -11,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.whatscooking.config.AccessTokenCookie;
+import com.whatscooking.config.AuthCookies;
 import com.whatscooking.dto.ActivationRequest;
 import com.whatscooking.dto.LoginRequest;
 import com.whatscooking.dto.RegisterRequest;
@@ -19,6 +20,7 @@ import com.whatscooking.dto.UserResponse;
 import com.whatscooking.service.ActivationService;
 import com.whatscooking.service.LoginService;
 import com.whatscooking.service.RegistrationService;
+import com.whatscooking.service.SessionService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +33,8 @@ public class AuthController {
 	private final RegistrationService registrationService;
 	private final ActivationService activationService;
 	private final LoginService loginService;
-	private final AccessTokenCookie accessTokenCookie;
+	private final SessionService sessionService;
+	private final AuthCookies cookies;
 
 	@PostMapping("/register")
 	@ResponseStatus(HttpStatus.CREATED)
@@ -46,20 +49,33 @@ public class AuthController {
 		activationService.activate(request.token());
 	}
 
-	/** The token goes only into an HTTP-only cookie, where scripts cannot read it. */
+	/** The tokens go only into HTTP-only cookies, where scripts cannot read them. */
 	@PostMapping("/login")
 	public ResponseEntity<UserResponse> login(@Valid @RequestBody LoginRequest request) {
-		LoginService.Session session = loginService.login(request);
-		return ResponseEntity.ok()
-				.header(HttpHeaders.SET_COOKIE, accessTokenCookie.of(session.accessToken()).toString())
-				.body(session.user());
+		return loggedIn(loginService.login(request));
+	}
+
+	/** Trades the refresh token for a new pair, so the user stays logged in. */
+	@PostMapping("/refresh")
+	public ResponseEntity<UserResponse> refresh(
+			@CookieValue(name = AuthCookies.REFRESH, required = false) String refreshToken) {
+		return loggedIn(sessionService.refresh(refreshToken));
 	}
 
 	@PostMapping("/logout")
-	public ResponseEntity<Void> logout() {
+	public ResponseEntity<Void> logout(
+			@CookieValue(name = AuthCookies.REFRESH, required = false) String refreshToken) {
+		sessionService.end(refreshToken);
 		return ResponseEntity.noContent()
-				.header(HttpHeaders.SET_COOKIE, accessTokenCookie.cleared().toString())
+				.header(HttpHeaders.SET_COOKIE, cookies.clearedAccess().toString(), cookies.clearedRefresh().toString())
 				.build();
+	}
+
+	private ResponseEntity<UserResponse> loggedIn(SessionService.Session session) {
+		return ResponseEntity.ok()
+				.header(HttpHeaders.SET_COOKIE, cookies.access(session.accessToken()).toString(),
+						cookies.refresh(session.refreshToken()).toString())
+				.body(session.user());
 	}
 
 	@GetMapping("/me")

@@ -19,7 +19,7 @@ Email: activation links are sent to [Mailpit](https://mailpit.axllent.org/), a l
 Start `mailpit` before registering and read the emails at http://localhost:8025.
 Without it, registration fails.
 
-Login uses a signed token in an HTTP-only cookie. Set `JWT_SECRET` (at least 32 characters)
+Login uses a short-lived signed access token and a refresh token, both in HTTP-only cookies. Set `JWT_SECRET` (at least 32 characters)
 anywhere other than your own machine.
 
 Frontend, on http://localhost:4200 (requests to `/api` are proxied to the backend):

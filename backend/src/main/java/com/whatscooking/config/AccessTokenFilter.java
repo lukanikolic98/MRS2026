@@ -35,7 +35,7 @@ class AccessTokenFilter extends OncePerRequestFilter {
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
-		Cookie cookie = WebUtils.getCookie(request, AccessTokenCookie.NAME);
+		Cookie cookie = WebUtils.getCookie(request, AuthCookies.ACCESS);
 		if (cookie != null) {
 			try {
 				Jwt jwt = jwtDecoder.decode(cookie.getValue());

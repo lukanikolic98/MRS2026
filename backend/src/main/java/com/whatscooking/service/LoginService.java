@@ -17,24 +17,21 @@ import com.whatscooking.repository.UserRepository;
 @Service
 public class LoginService {
 
-	public record Session(UserResponse user, String accessToken) {
-	}
-
 	private final UserRepository users;
 	private final PasswordEncoder passwordEncoder;
-	private final TokenService tokenService;
+	private final SessionService sessionService;
 
 	/** Checked when no user matches, so that both failures take about as long. */
 	private final String dummyHash;
 
-	public LoginService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokenService) {
+	public LoginService(UserRepository users, PasswordEncoder passwordEncoder, SessionService sessionService) {
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
-		this.tokenService = tokenService;
+		this.sessionService = sessionService;
 		this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
 	}
 
-	public Session login(LoginRequest request) {
+	public SessionService.Session login(LoginRequest request) {
 		// Usernames cannot contain '@', so the two kinds of login never overlap.
 		Optional<User> found = request.login().contains("@")
 				? users.findByEmailIgnoreCase(request.login().toLowerCase(Locale.ROOT))
@@ -49,7 +46,7 @@ public class LoginService {
 		if (!user.isEnabled()) {
 			throw new AccountNotActivatedException();
 		}
-		return new Session(UserResponse.from(user), tokenService.accessToken(user));
+		return sessionService.start(user);
 	}
 
 	public Optional<UserResponse> findActiveUser(Long id) {
