@@ -1,6 +1,7 @@
 package com.whatscooking;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -109,6 +110,6 @@ class RegistrationTests {
 		String body = """
 				{"username":"%s","email":"%s","password":"%s","confirmPassword":"%s"}
 				""".formatted(username, email, password, confirmPassword);
-		return mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body));
+		return mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body));
 	}
 }

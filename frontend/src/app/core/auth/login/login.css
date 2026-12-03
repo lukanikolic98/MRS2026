@@ -1,0 +1,29 @@
+mat-card {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 8px;
+}
+
+h1 {
+  font: var(--mat-sys-headline-medium);
+  text-align: center;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.failure {
+  color: var(--mat-sys-error);
+  margin: 0;
+}
+
+.alternative {
+  text-align: center;
+}
+
+a {
+  color: var(--mat-sys-primary);
+}

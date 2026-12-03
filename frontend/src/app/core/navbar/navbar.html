@@ -18,8 +18,22 @@
       </a>
     }
   </nav>
-  <a matButton="filled" class="sign-up" routerLink="/register" aria-label="Sign up">
-    <mat-icon aria-hidden="true">person_add</mat-icon>
-    <span class="label">Sign up</span>
-  </a>
+  <div class="account">
+    @if (user(); as current) {
+      <span class="label username">{{ current.username }}</span>
+      <button matButton="outlined" type="button" aria-label="Log out" (click)="logout()">
+        <mat-icon aria-hidden="true">logout</mat-icon>
+        <span class="label">Log out</span>
+      </button>
+    } @else {
+      <a matButton routerLink="/login" aria-label="Log in">
+        <mat-icon aria-hidden="true">login</mat-icon>
+        <span class="label">Log in</span>
+      </a>
+      <a matButton="filled" routerLink="/register" aria-label="Sign up">
+        <mat-icon aria-hidden="true">person_add</mat-icon>
+        <span class="label">Sign up</span>
+      </a>
+    }
+  </div>
 </mat-toolbar>

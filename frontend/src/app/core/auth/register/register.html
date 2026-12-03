@@ -5,6 +5,7 @@
       <h1>Account created</h1>
       <p>Welcome, {{ user.username }}. We sent an activation link to {{ user.email }}.</p>
       <p>Open it to activate your account.</p>
+      <a matButton="filled" routerLink="/login">Go to log in</a>
     </mat-card-content>
   } @else {
     <mat-card-content>

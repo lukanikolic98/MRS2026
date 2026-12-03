@@ -53,6 +53,18 @@ public class ApiExceptionHandler {
 		return new ErrorResponse(Map.of("form", "We couldn't send the activation email. Please try again later."));
 	}
 
+	@ExceptionHandler(InvalidCredentialsException.class)
+	@ResponseStatus(HttpStatus.UNAUTHORIZED)
+	ErrorResponse invalidCredentials() {
+		return new ErrorResponse(Map.of("form", "Incorrect username, email or password"));
+	}
+
+	@ExceptionHandler(AccountNotActivatedException.class)
+	@ResponseStatus(HttpStatus.FORBIDDEN)
+	ErrorResponse notActivated() {
+		return new ErrorResponse(Map.of("form", "Activate your account first, using the link we emailed you"));
+	}
+
 	/** Backstop for two registrations racing past the uniqueness checks. */
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	@ResponseStatus(HttpStatus.CONFLICT)
