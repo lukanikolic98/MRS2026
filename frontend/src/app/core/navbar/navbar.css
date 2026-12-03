@@ -58,31 +58,69 @@ nav {
   gap: 4px;
 }
 
+.account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.username {
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: var(--mat-sys-label-large);
+}
+
 .active {
   background: var(--mat-sys-secondary-container);
 }
 
 /* Narrow screens show icons only; the links keep their aria-label. */
-@media (max-width: 819px) {
+@media (max-width: 999px) {
   .label {
     display: none;
   }
 
   nav a,
-  .sign-up {
+  .account a,
+  .account button {
     min-width: 48px;
     padding: 0 12px;
   }
 
   nav mat-icon,
-  .sign-up mat-icon {
+  .account mat-icon {
     margin: 0;
   }
 }
 
 /* On phones only the logo fits next to the links. */
-@media (max-width: 539px) {
+@media (max-width: 599px) {
   .wordmark {
     display: none;
+  }
+}
+
+/* The narrowest phones need tighter buttons to keep everything on one line. */
+@media (max-width: 479px) {
+  mat-toolbar {
+    padding: 0 8px;
+  }
+
+  .logo {
+    width: 40px;
+    height: 40px;
+  }
+
+  nav,
+  .account {
+    gap: 0;
+  }
+
+  nav a,
+  .account a,
+  .account button {
+    min-width: 40px;
+    padding: 0 8px;
   }
 }

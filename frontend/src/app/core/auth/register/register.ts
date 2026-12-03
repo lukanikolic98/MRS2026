@@ -14,9 +14,10 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
-import { AuthService, RegisterRequest, RegisteredUser } from '../auth.service';
+import { AuthService, RegisterRequest, User } from '../auth.service';
 
 type Field = keyof RegisterRequest;
 
@@ -48,6 +49,7 @@ function matchesPassword(control: AbstractControl): ValidationErrors | null {
   selector: 'app-register',
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     MatButtonModule,
     MatCardModule,
     MatFormFieldModule,
@@ -71,7 +73,7 @@ export class Register {
 
   protected readonly submitting = signal(false);
   protected readonly showPassword = signal(false);
-  protected readonly created = signal<RegisteredUser | null>(null);
+  protected readonly created = signal<User | null>(null);
   protected readonly failure = signal('');
 
   /** Emits on every value or validation change in the form. */

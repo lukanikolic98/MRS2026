@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+
+import { AuthService } from '../auth/auth.service';
 
 interface NavItem {
   label: string;
@@ -18,10 +20,19 @@ interface NavItem {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Navbar {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  protected readonly user = this.auth.currentUser;
+
   protected readonly items = signal<readonly NavItem[]>([
     { label: 'Home', icon: 'home', path: '/' },
     { label: 'Recipes', icon: 'menu_book', path: '/recipes' },
     { label: 'Favorites', icon: 'favorite', path: '/favorites' },
     { label: 'Profile', icon: 'person', path: '/profile' },
   ]);
+
+  protected logout(): void {
+    this.auth.logout().subscribe(() => this.router.navigateByUrl('/login'));
+  }
 }

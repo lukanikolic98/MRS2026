@@ -1,0 +1,44 @@
+<mat-card appearance="outlined">
+  <mat-card-content>
+    <h1>Log in</h1>
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <mat-form-field appearance="outline">
+        <mat-label>Username or email</mat-label>
+        <input matInput formControlName="login" autocomplete="username" />
+        <mat-error>Enter your username or email</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Password</mat-label>
+        <input
+          matInput
+          [type]="showPassword() ? 'text' : 'password'"
+          formControlName="password"
+          autocomplete="current-password"
+        />
+        <button
+          matIconButton
+          matSuffix
+          type="button"
+          aria-label="Show password"
+          [attr.aria-pressed]="showPassword()"
+          (click)="showPassword.set(!showPassword())"
+        >
+          <mat-icon aria-hidden="true">{{
+            showPassword() ? 'visibility_off' : 'visibility'
+          }}</mat-icon>
+        </button>
+        <mat-error>Password is required</mat-error>
+      </mat-form-field>
+
+      @if (failure()) {
+        <p class="failure" role="alert">{{ failure() }}</p>
+      }
+
+      <button matButton="filled" type="submit" [disabled]="submitting()">
+        {{ submitting() ? 'Logging in…' : 'Log in' }}
+      </button>
+    </form>
+    <p class="alternative">New here? <a routerLink="/register">Create an account</a></p>
+  </mat-card-content>
+</mat-card>
