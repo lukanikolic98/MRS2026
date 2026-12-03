@@ -21,5 +21,10 @@ export const routes: Routes = [
     title: 'Profile | whatscooking',
     loadComponent: () => import('./features/profile/profile').then((m) => m.Profile),
   },
+  {
+    path: 'register',
+    title: 'Sign up | whatscooking',
+    loadComponent: () => import('./core/auth/register/register').then((m) => m.Register),
+  },
   { path: '**', redirectTo: '' },
 ];

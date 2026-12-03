@@ -6,7 +6,6 @@
 }
 
 mat-toolbar {
-  justify-content: space-between;
   gap: 8px;
   background: var(--mat-sys-surface-container);
   height: 72px;
@@ -55,6 +54,7 @@ mat-toolbar {
 
 nav {
   display: flex;
+  margin-left: auto;
   gap: 4px;
 }
 
@@ -63,23 +63,25 @@ nav {
 }
 
 /* Narrow screens show icons only; the links keep their aria-label. */
-@media (max-width: 599px) {
+@media (max-width: 819px) {
   .label {
     display: none;
   }
 
-  nav a {
+  nav a,
+  .sign-up {
     min-width: 48px;
     padding: 0 12px;
   }
 
-  nav mat-icon {
+  nav mat-icon,
+  .sign-up mat-icon {
     margin: 0;
   }
 }
 
-/* On phones only the logo fits next to the four links. */
-@media (max-width: 479px) {
+/* On phones only the logo fits next to the links. */
+@media (max-width: 539px) {
   .wordmark {
     display: none;
   }
