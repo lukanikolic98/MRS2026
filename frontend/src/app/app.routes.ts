@@ -20,6 +20,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/favorites/favorites').then((m) => m.Favorites),
   },
   {
+    path: 'catalog',
+    title: 'Catalog | whatscooking',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/catalog/catalog').then((m) => m.Catalog),
+  },
+  {
     path: 'profile',
     title: 'Profile | whatscooking',
     canActivate: [authGuard],
