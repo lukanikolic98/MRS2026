@@ -14,6 +14,12 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface ResetPasswordRequest {
+  token: string;
+  password: string;
+  confirmPassword: string;
+}
+
 export interface User {
   id: number;
   username: string;
@@ -74,6 +80,14 @@ export class AuthService {
 
   register(request: RegisterRequest): Observable<User> {
     return this.http.post<User>('/api/auth/register', request);
+  }
+
+  forgotPassword(email: string): Observable<void> {
+    return this.http.post<void>('/api/auth/forgot-password', { email });
+  }
+
+  resetPassword(request: ResetPasswordRequest): Observable<void> {
+    return this.http.post<void>('/api/auth/reset-password', request);
   }
 
   activate(token: string): Observable<void> {

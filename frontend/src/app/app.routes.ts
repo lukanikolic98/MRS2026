@@ -42,5 +42,19 @@ export const routes: Routes = [
     canActivate: [guestGuard],
     loadComponent: () => import('./core/auth/login/login').then((m) => m.Login),
   },
+  {
+    path: 'forgot-password',
+    title: 'Forgot password | whatscooking',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./core/auth/forgot-password/forgot-password').then((m) => m.ForgotPassword),
+  },
+  {
+    // No guestGuard: someone who is logged in can still follow the emailed link.
+    path: 'reset-password',
+    title: 'Reset password | whatscooking',
+    loadComponent: () =>
+      import('./core/auth/reset-password/reset-password').then((m) => m.ResetPassword),
+  },
   { path: '**', redirectTo: '' },
 ];

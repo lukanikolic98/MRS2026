@@ -46,11 +46,17 @@ public class ApiExceptionHandler {
 		return new ErrorResponse(Map.of("token", "This activation link is invalid, expired or already used"));
 	}
 
+	@ExceptionHandler(InvalidResetTokenException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	ErrorResponse invalidResetToken() {
+		return new ErrorResponse(Map.of("token", "This reset link is invalid, expired or already used"));
+	}
+
 	@ExceptionHandler(MailException.class)
 	@ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
 	ErrorResponse mailFailed(MailException exception) {
 		log.error("Could not send email", exception);
-		return new ErrorResponse(Map.of("form", "We couldn't send the activation email. Please try again later."));
+		return new ErrorResponse(Map.of("form", "We couldn't send the email. Please try again later."));
 	}
 
 	@ExceptionHandler(InvalidCredentialsException.class)

@@ -14,11 +14,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.whatscooking.config.AuthCookies;
 import com.whatscooking.dto.ActivationRequest;
+import com.whatscooking.dto.ForgotPasswordRequest;
 import com.whatscooking.dto.LoginRequest;
+import com.whatscooking.dto.ResetPasswordRequest;
 import com.whatscooking.dto.RegisterRequest;
 import com.whatscooking.dto.UserResponse;
 import com.whatscooking.service.ActivationService;
 import com.whatscooking.service.LoginService;
+import com.whatscooking.service.PasswordResetService;
 import com.whatscooking.service.RegistrationService;
 import com.whatscooking.service.SessionService;
 
@@ -33,6 +36,7 @@ public class AuthController {
 	private final RegistrationService registrationService;
 	private final ActivationService activationService;
 	private final LoginService loginService;
+	private final PasswordResetService passwordResetService;
 	private final SessionService sessionService;
 	private final AuthCookies cookies;
 
@@ -76,6 +80,19 @@ public class AuthController {
 				.header(HttpHeaders.SET_COOKIE, cookies.access(session.accessToken()).toString(),
 						cookies.refresh(session.refreshToken()).toString())
 				.body(session.user());
+	}
+
+	/** Always answers the same way, so that it does not reveal which emails are registered. */
+	@PostMapping("/forgot-password")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+		passwordResetService.requestReset(request.email());
+	}
+
+	@PostMapping("/reset-password")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+		passwordResetService.reset(request.token(), request.password());
 	}
 
 	@GetMapping("/me")

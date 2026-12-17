@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import com.whatscooking.model.RefreshToken;
+import com.whatscooking.model.User;
 
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
 
@@ -16,4 +17,9 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 	@Modifying
 	@Query("delete from RefreshToken token where token.tokenHash = :tokenHash")
 	int deleteByTokenHash(String tokenHash);
+
+	/** Ends every session of a user. */
+	@Modifying
+	@Query("delete from RefreshToken token where token.user = :user")
+	void deleteByUser(User user);
 }

@@ -1,6 +1,5 @@
 package com.whatscooking.dto;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 import jakarta.validation.constraints.AssertTrue;
@@ -21,8 +20,7 @@ public record RegisterRequest(
 		String email,
 
 		@NotBlank(message = "Password is required")
-		@Pattern(regexp = "^$|^(?=.*\\p{L})(?=.*\\d).{8,}$",
-				message = "Use at least 8 characters, with a letter and a digit")
+		@Pattern(regexp = PasswordRules.PATTERN, message = PasswordRules.MESSAGE)
 		String password,
 
 		@NotBlank(message = "Repeat the password")
@@ -37,7 +35,7 @@ public record RegisterRequest(
 	/** BCrypt only accepts up to 72 bytes. */
 	@AssertTrue(message = "Password is too long")
 	public boolean isPasswordShortEnough() {
-		return password == null || password.getBytes(StandardCharsets.UTF_8).length <= 72;
+		return PasswordRules.fitsBcrypt(password);
 	}
 
 	@AssertTrue(message = "Passwords do not match")
