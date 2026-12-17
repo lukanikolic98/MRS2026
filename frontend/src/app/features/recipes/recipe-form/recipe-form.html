@@ -1,0 +1,117 @@
+<h1>New recipe</h1>
+@if (catalog(); as data) {
+  <mat-card appearance="outlined">
+    <mat-card-content>
+      <form [formGroup]="form" (ngSubmit)="publish()" novalidate>
+        <mat-form-field appearance="outline">
+          <mat-label>Title</mat-label>
+          <input matInput formControlName="title" maxlength="150" autocomplete="off" />
+          <mat-error>{{ errors().title }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Meal type</mat-label>
+          <mat-select formControlName="mealTypeId">
+            @for (type of data.mealTypes; track type.id) {
+              <mat-option [value]="type.id">{{ type.name }}</mat-option>
+            }
+          </mat-select>
+          <mat-error>{{ errors().mealTypeId }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Dish type</mat-label>
+          <mat-select formControlName="dishTypeId">
+            @for (type of data.dishTypes; track type.id) {
+              <mat-option [value]="type.id">{{ type.name }}</mat-option>
+            }
+          </mat-select>
+          <mat-error>{{ errors().dishTypeId }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Diet types</mat-label>
+          <mat-select formControlName="dietTypeIds" multiple>
+            @for (type of data.dietTypes; track type.id) {
+              <mat-option [value]="type.id">{{ type.name }}</mat-option>
+            }
+          </mat-select>
+          <mat-error>{{ errors().dietTypeIds }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Servings</mat-label>
+          <input matInput type="number" formControlName="servings" min="1" max="100" />
+          <mat-error>{{ errors().servings }}</mat-error>
+        </mat-form-field>
+
+        <fieldset class="time">
+          <legend>Total time</legend>
+          <div class="time-fields">
+            <mat-form-field appearance="outline">
+              <mat-label>Hours</mat-label>
+              <input matInput type="number" formControlName="hours" min="0" max="99" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Minutes</mat-label>
+              <input matInput type="number" formControlName="minutes" min="0" max="59" />
+            </mat-form-field>
+          </div>
+          @if (timeError()) {
+            <p class="failure" role="alert">{{ timeError() }}</p>
+          }
+        </fieldset>
+
+        <div class="photo">
+          <span class="label">Main photo</span>
+          <input
+            #file
+            class="file"
+            type="file"
+            [accept]="accept"
+            aria-label="Choose a main photo"
+            (change)="choosePhoto($event)"
+          />
+          @if (preview(); as source) {
+            <img [src]="source" alt="Preview of the main photo" />
+            <button matButton type="button" (click)="removePhoto()">
+              <mat-icon aria-hidden="true">delete</mat-icon>Remove photo
+            </button>
+          } @else {
+            <button matButton="outlined" type="button" (click)="file.click()">
+              <mat-icon aria-hidden="true">photo_camera</mat-icon>Choose a photo
+            </button>
+          }
+          @if (photoError()) {
+            <p class="failure" role="alert">{{ photoError() }}</p>
+          }
+        </div>
+
+        @if (region()) {
+          <p class="hint">
+            <mat-icon aria-hidden="true">location_on</mat-icon>
+            Published with your current region: {{ region() }}
+          </p>
+        } @else {
+          <p class="hint">
+            <mat-icon aria-hidden="true">location_on</mat-icon>
+            You have no region set, so this recipe is published without one.
+          </p>
+        }
+
+        @if (failure()) {
+          <p class="failure" role="alert">{{ failure() }}</p>
+        }
+
+        <button matButton="filled" type="submit" [disabled]="submitting()">
+          {{ submitting() ? 'Publishing…' : 'Publish recipe' }}
+        </button>
+      </form>
+    </mat-card-content>
+  </mat-card>
+} @else if (loadFailed()) {
+  <p class="failure" role="alert">We couldn't load the recipe options.</p>
+  <button matButton="filled" type="button" (click)="load()">Try again</button>
+} @else {
+  <mat-spinner diameter="48" aria-label="Loading the form"></mat-spinner>
+}

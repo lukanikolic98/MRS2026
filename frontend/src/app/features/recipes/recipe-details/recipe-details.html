@@ -1,0 +1,43 @@
+@if (recipe(); as current) {
+  <mat-card appearance="outlined">
+    <img class="photo" [src]="current.mainPhoto" [alt]="current.title" />
+    <mat-card-content>
+      <h1>{{ current.title }}</h1>
+      <p class="author">
+        by <a [routerLink]="['/users', current.author]">{{ current.author }}</a>
+        @if (current.region) {
+          <span class="region"
+            ><mat-icon aria-hidden="true">location_on</mat-icon>{{ current.region }}</span
+          >
+        }
+      </p>
+      <mat-chip-set aria-label="Types">
+        <mat-chip>{{ current.mealType.name }}</mat-chip>
+        <mat-chip>{{ current.dishType.name }}</mat-chip>
+        @for (diet of current.dietTypes; track diet.id) {
+          <mat-chip>{{ diet.name }}</mat-chip>
+        }
+      </mat-chip-set>
+      <dl>
+        <div>
+          <dt><mat-icon aria-hidden="true">schedule</mat-icon>Total time</dt>
+          <dd>{{ formatDuration(current.totalTimeSeconds) }}</dd>
+        </div>
+        <div>
+          <dt><mat-icon aria-hidden="true">restaurant</mat-icon>Servings</dt>
+          <dd>{{ current.servings }}</dd>
+        </div>
+      </dl>
+    </mat-card-content>
+  </mat-card>
+} @else if (status() === 'missing') {
+  <h1>Recipe</h1>
+  <p class="failure" role="alert">This recipe doesn't exist.</p>
+  <a matButton="filled" routerLink="/recipes">Back to recipes</a>
+} @else if (status() === 'failed') {
+  <h1>Recipe</h1>
+  <p class="failure" role="alert">We couldn't load this recipe.</p>
+  <button matButton="filled" type="button" (click)="load()">Try again</button>
+} @else {
+  <mat-spinner diameter="48" aria-label="Loading the recipe"></mat-spinner>
+}

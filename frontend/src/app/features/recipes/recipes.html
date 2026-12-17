@@ -1,2 +1,7 @@
 <h1>Recipes</h1>
 <p>This page is coming soon.</p>
+@if (auth.currentUser()) {
+  <a matButton="filled" routerLink="/recipes/new"
+    ><mat-icon aria-hidden="true">add</mat-icon>Create recipe</a
+  >
+}

@@ -1,0 +1,36 @@
+package com.whatscooking.dto;
+
+import java.util.List;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+/** The basic data of a recipe. The main photo travels next to it as a file. */
+public record CreateRecipeRequest(
+		@NotBlank(message = "Enter a title")
+		@Size(max = 150, message = "Use at most 150 characters")
+		String title,
+
+		@NotNull(message = "Choose a meal type")
+		Long mealTypeId,
+
+		@NotNull(message = "Choose a dish type")
+		Long dishTypeId,
+
+		@NotEmpty(message = "Choose at least one diet type")
+		List<Long> dietTypeIds,
+
+		@NotNull(message = "Enter the number of servings")
+		@Min(value = 1, message = "Use at least 1 serving")
+		@Max(value = 100, message = "Use at most 100 servings")
+		Integer servings,
+
+		@NotNull(message = "Enter the total time")
+		@Min(value = 60, message = "The total time must be at least 1 minute")
+		@Max(value = 2_592_000, message = "The total time can be at most 30 days")
+		Long totalTimeSeconds) {
+}
