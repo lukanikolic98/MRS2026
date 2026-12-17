@@ -1,0 +1,109 @@
+package com.whatscooking;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.whatscooking.model.User;
+import com.whatscooking.repository.ActivationTokenRepository;
+import com.whatscooking.repository.PasswordResetTokenRepository;
+import com.whatscooking.repository.RefreshTokenRepository;
+import com.whatscooking.repository.UserRepository;
+
+import jakarta.servlet.http.Cookie;
+
+@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:profile")
+@AutoConfigureMockMvc
+class ProfileTests {
+
+	@Autowired
+	private MockMvc mvc;
+
+	@Autowired
+	private UserRepository users;
+
+	@Autowired
+	private PasswordEncoder passwordEncoder;
+
+	@Autowired
+	private RefreshTokenRepository refreshTokens;
+
+	@Autowired
+	private ActivationTokenRepository activationTokens;
+
+	@Autowired
+	private PasswordResetTokenRepository resetTokens;
+
+	@BeforeEach
+	void clear() {
+		resetTokens.deleteAll();
+		refreshTokens.deleteAll();
+		activationTokens.deleteAll();
+		users.deleteAll();
+	}
+
+	@Test
+	void showsEverythingOthersCanSeeAboutTheUser() throws Exception {
+		User chef = createUser("chef");
+		chef.setRegion("Belgrade");
+		chef.setBiography("I cook with what is in the fridge.");
+		chef.setProfileImage("/images/chef.png");
+		users.save(chef);
+
+		mvc.perform(get("/api/profile/me").cookie(loginAs("chef")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.username").value("chef"))
+				.andExpect(jsonPath("$.region").value("Belgrade"))
+				.andExpect(jsonPath("$.biography").value("I cook with what is in the fridge."))
+				.andExpect(jsonPath("$.profileImage").value("/images/chef.png"))
+				.andExpect(jsonPath("$.publishedRecipes").value(0))
+				.andExpect(jsonPath("$.email").doesNotExist());
+	}
+
+	@Test
+	void leavesTheOptionalFieldsEmptyForANewAccount() throws Exception {
+		User blank = createUser("newbie");
+		blank.setBiography("   ");
+		users.save(blank);
+
+		mvc.perform(get("/api/profile/me").cookie(loginAs("newbie")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.username").value("newbie"))
+				.andExpect(jsonPath("$.region").isEmpty())
+				.andExpect(jsonPath("$.biography").isEmpty())
+				.andExpect(jsonPath("$.profileImage").isEmpty())
+				.andExpect(jsonPath("$.publishedRecipes").value(0));
+	}
+
+	@Test
+	void needsALogin() throws Exception {
+		mvc.perform(get("/api/profile/me")).andExpect(status().isUnauthorized());
+	}
+
+	private User createUser(String username) {
+		User user = new User();
+		user.setUsername(username);
+		user.setEmail(username + "@example.com");
+		user.setPasswordHash(passwordEncoder.encode("secret123"));
+		user.setEnabled(true);
+		return users.save(user);
+	}
+
+	private Cookie loginAs(String username) throws Exception {
+		return mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"login\":\"%s\",\"password\":\"secret123\"}".formatted(username)))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getCookie("access_token");
+	}
+}
