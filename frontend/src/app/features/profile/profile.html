@@ -15,22 +15,7 @@
           (cancelled)="editing.set(false)"
         />
       } @else {
-        <dl>
-          <div class="row">
-            <dt><mat-icon aria-hidden="true">location_on</mat-icon>Location</dt>
-            <dd [class.empty]="!current.region">{{ current.region || 'Not set' }}</dd>
-          </div>
-          <div class="row">
-            <dt><mat-icon aria-hidden="true">notes</mat-icon>Biography</dt>
-            <dd class="biography" [class.empty]="!current.biography">
-              {{ current.biography || 'Not set' }}
-            </dd>
-          </div>
-          <div class="row">
-            <dt><mat-icon aria-hidden="true">menu_book</mat-icon>Published recipes</dt>
-            <dd>{{ current.publishedRecipes }}</dd>
-          </div>
-        </dl>
+        <app-profile-details [profile]="current" />
         <button matButton type="button" (click)="editing.set(true)">
           <mat-icon aria-hidden="true">edit</mat-icon>Edit profile
         </button>

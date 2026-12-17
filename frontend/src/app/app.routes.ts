@@ -26,6 +26,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/profile/profile').then((m) => m.Profile),
   },
   {
+    path: 'users/:username',
+    title: 'Profile | whatscooking',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/profile/user-profile/user-profile').then((m) => m.UserProfile),
+  },
+  {
     path: 'admin',
     title: 'Admin | whatscooking',
     canActivate: [adminGuard],

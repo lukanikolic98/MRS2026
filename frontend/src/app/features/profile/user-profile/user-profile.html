@@ -1,0 +1,30 @@
+@if (profile(); as current) {
+  <h1>Profile</h1>
+  <mat-card appearance="outlined">
+    <mat-card-content>
+      @if (current.profileImage) {
+        <img
+          class="avatar"
+          [src]="current.profileImage"
+          [alt]="current.username + ' profile image'"
+        />
+      } @else {
+        <mat-icon class="avatar default" aria-label="Default profile image"
+          >account_circle</mat-icon
+        >
+      }
+      <h2>{{ current.username }}</h2>
+      <app-profile-details [profile]="current" />
+    </mat-card-content>
+  </mat-card>
+} @else if (status() === 'missing') {
+  <h1>Profile</h1>
+  <p class="failure" role="alert">There is no user with that name.</p>
+  <a matButton="filled" routerLink="/">Back to home</a>
+} @else if (status() === 'failed') {
+  <h1>Profile</h1>
+  <p class="failure" role="alert">We couldn't load this profile.</p>
+  <button matButton="filled" type="button" (click)="load()">Try again</button>
+} @else {
+  <mat-spinner diameter="48" aria-label="Loading the profile"></mat-spinner>
+}
