@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 import { ChangePassword } from './change-password/change-password';
+import { ProfileDetails } from './profile-details/profile-details';
 import { ProfileEdit } from './profile-edit/profile-edit';
 import { ProfileImage } from './profile-image/profile-image';
 import { Profile as ProfileData, ProfileService } from './profile.service';
@@ -15,6 +16,7 @@ import { Profile as ProfileData, ProfileService } from './profile.service';
     ChangePassword,
     ProfileImage,
     ProfileEdit,
+    ProfileDetails,
     MatButtonModule,
     MatCardModule,
     MatIconModule,

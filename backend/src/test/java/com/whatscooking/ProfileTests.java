@@ -142,6 +142,41 @@ class ProfileTests {
 	}
 
 	@Test
+	void showsAnotherUsersPublicProfile() throws Exception {
+		User baker = createUser("baker");
+		baker.setRegion("Paris");
+		baker.setBiography("Bread.");
+		users.save(baker);
+		createUser("chef");
+
+		mvc.perform(get("/api/profile/Baker").cookie(loginAs("chef")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.username").value("baker"))
+				.andExpect(jsonPath("$.region").value("Paris"))
+				.andExpect(jsonPath("$.biography").value("Bread."))
+				.andExpect(jsonPath("$.email").doesNotExist());
+	}
+
+	@Test
+	void hidesUnknownAndDisabledUsers() throws Exception {
+		User sleeper = createUser("sleeper");
+		sleeper.setEnabled(false);
+		users.save(sleeper);
+		createUser("chef");
+		Cookie access = loginAs("chef");
+
+		mvc.perform(get("/api/profile/nobody").cookie(access)).andExpect(status().isNotFound());
+		mvc.perform(get("/api/profile/sleeper").cookie(access)).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void otherProfilesNeedALogin() throws Exception {
+		createUser("baker");
+
+		mvc.perform(get("/api/profile/baker")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void needsALogin() throws Exception {
 		mvc.perform(get("/api/profile/me")).andExpect(status().isUnauthorized());
 	}

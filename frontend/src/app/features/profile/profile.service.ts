@@ -27,6 +27,11 @@ export class ProfileService {
     return this.http.put<Profile>('/api/profile/me', changes);
   }
 
+  /** The public profile of another user. */
+  profileOf(username: string): Observable<Profile> {
+    return this.http.get<Profile>(`/api/profile/${encodeURIComponent(username)}`);
+  }
+
   myProfile(): Observable<Profile> {
     return this.http.get<Profile>('/api/profile/me');
   }

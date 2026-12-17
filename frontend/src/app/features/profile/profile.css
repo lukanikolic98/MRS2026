@@ -26,45 +26,6 @@ h2 {
   margin: 12px 0 4px;
 }
 
-dl {
-  align-self: stretch;
-  margin: 16px 0 0;
-  text-align: left;
-}
-
-.row {
-  padding: 12px 0;
-  border-top: 1px solid var(--mat-sys-outline-variant);
-}
-
-dt {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: var(--mat-sys-label-large);
-  color: var(--mat-sys-on-surface-variant);
-}
-
-dt mat-icon {
-  font-size: 20px;
-  width: 20px;
-  height: 20px;
-}
-
-dd {
-  margin: 4px 0 0 28px;
-}
-
-dd.empty {
-  color: var(--mat-sys-outline);
-  font-style: italic;
-}
-
-.biography {
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
 .failure {
   color: var(--mat-sys-error);
 }

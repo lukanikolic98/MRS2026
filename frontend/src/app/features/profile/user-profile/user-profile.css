@@ -1,0 +1,42 @@
+:host {
+  display: block;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+h1 {
+  font: var(--mat-sys-headline-medium);
+  text-align: center;
+}
+
+mat-card {
+  padding: 16px 8px;
+}
+
+mat-card-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.avatar {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatar.default {
+  font-size: 112px;
+  color: var(--mat-sys-outline);
+}
+
+h2 {
+  font: var(--mat-sys-headline-small);
+  margin: 12px 0 4px;
+}
+
+.failure {
+  color: var(--mat-sys-error);
+}

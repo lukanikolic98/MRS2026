@@ -42,6 +42,12 @@ public class ProfileService {
 		return value == null || value.isBlank() ? null : value.strip();
 	}
 
+	public Optional<ProfileResponse> findProfileByUsername(String username) {
+		return users.findByUsernameIgnoreCase(username)
+				.filter(User::isEnabled)
+				.map(user -> ProfileResponse.from(user, countPublishedRecipes(user)));
+	}
+
 	@Transactional
 	public Optional<ProfileResponse> changeImage(Long userId, MultipartFile image) {
 		Optional<User> found = users.findById(userId).filter(User::isEnabled);
