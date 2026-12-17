@@ -1,9 +1,33 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+
+import { Profile as ProfileData, ProfileService } from './profile.service';
 
 @Component({
   selector: 'app-profile',
+  imports: [MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule],
   templateUrl: './profile.html',
   styleUrl: './profile.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Profile {}
+export class Profile implements OnInit {
+  private readonly profiles = inject(ProfileService);
+
+  protected readonly profile = signal<ProfileData | null>(null);
+  protected readonly failed = signal(false);
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  protected load(): void {
+    this.failed.set(false);
+    this.profiles.myProfile().subscribe({
+      next: (profile) => this.profile.set(profile),
+      error: () => this.failed.set(true),
+    });
+  }
+}

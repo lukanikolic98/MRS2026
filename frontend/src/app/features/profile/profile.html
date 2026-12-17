@@ -1,2 +1,40 @@
 <h1>Profile</h1>
-<p>This page is coming soon.</p>
+@if (profile(); as current) {
+  <mat-card appearance="outlined">
+    <mat-card-content>
+      @if (current.profileImage) {
+        <img
+          class="avatar"
+          [src]="current.profileImage"
+          [alt]="current.username + ' profile image'"
+        />
+      } @else {
+        <mat-icon class="avatar default" aria-label="Default profile image"
+          >account_circle</mat-icon
+        >
+      }
+      <h2>{{ current.username }}</h2>
+      <dl>
+        <div class="row">
+          <dt><mat-icon aria-hidden="true">location_on</mat-icon>Location</dt>
+          <dd [class.empty]="!current.region">{{ current.region || 'Not set' }}</dd>
+        </div>
+        <div class="row">
+          <dt><mat-icon aria-hidden="true">notes</mat-icon>Biography</dt>
+          <dd class="biography" [class.empty]="!current.biography">
+            {{ current.biography || 'Not set' }}
+          </dd>
+        </div>
+        <div class="row">
+          <dt><mat-icon aria-hidden="true">menu_book</mat-icon>Published recipes</dt>
+          <dd>{{ current.publishedRecipes }}</dd>
+        </div>
+      </dl>
+    </mat-card-content>
+  </mat-card>
+} @else if (failed()) {
+  <p class="failure" role="alert">We couldn't load your profile.</p>
+  <button matButton="filled" type="button" (click)="load()">Try again</button>
+} @else {
+  <mat-spinner diameter="48" aria-label="Loading your profile"></mat-spinner>
+}
