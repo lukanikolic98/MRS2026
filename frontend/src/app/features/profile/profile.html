@@ -32,6 +32,7 @@
       </dl>
     </mat-card-content>
   </mat-card>
+  <app-change-password />
 } @else if (failed()) {
   <p class="failure" role="alert">We couldn't load your profile.</p>
   <button matButton="filled" type="button" (click)="load()">Try again</button>

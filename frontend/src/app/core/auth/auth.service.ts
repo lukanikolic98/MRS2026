@@ -20,6 +20,12 @@ export interface ResetPasswordRequest {
   confirmPassword: string;
 }
 
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  password: string;
+  confirmPassword: string;
+}
+
 export interface User {
   id: number;
   username: string;
@@ -90,6 +96,10 @@ export class AuthService {
 
   resetPassword(request: ResetPasswordRequest): Observable<void> {
     return this.http.post<void>('/api/auth/reset-password', request);
+  }
+
+  changePassword(request: ChangePasswordRequest): Observable<void> {
+    return this.http.post<void>('/api/auth/change-password', request);
   }
 
   activate(token: string): Observable<void> {
