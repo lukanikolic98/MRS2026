@@ -3,6 +3,7 @@ package com.whatscooking;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -87,8 +88,67 @@ class ProfileTests {
 	}
 
 	@Test
+	void savesTheRegionAndBiographyAndNothingElse() throws Exception {
+		createUser("chef");
+		Cookie access = loginAs("chef");
+
+		save(access, "{\"region\":\"  Belgrade \",\"biography\":\"Hello\\nthere\",\"username\":\"hacker\"}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.username").value("chef"))
+				.andExpect(jsonPath("$.region").value("Belgrade"));
+
+		mvc.perform(get("/api/profile/me").cookie(access))
+				.andExpect(jsonPath("$.username").value("chef"))
+				.andExpect(jsonPath("$.region").value("Belgrade"))
+				.andExpect(jsonPath("$.biography").value("Hello\nthere"));
+		org.assertj.core.api.Assertions.assertThat(users.findByUsernameIgnoreCase("hacker")).isEmpty();
+	}
+
+	@Test
+	void anEmptyValueClearsTheField() throws Exception {
+		User chef = createUser("chef");
+		chef.setRegion("Belgrade");
+		chef.setBiography("Hello");
+		users.save(chef);
+
+		save(loginAs("chef"), "{\"region\":\"\",\"biography\":null}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.region").isEmpty())
+				.andExpect(jsonPath("$.biography").isEmpty());
+	}
+
+	@Test
+	void refusesTextThatIsTooLong() throws Exception {
+		createUser("chef");
+		Cookie access = loginAs("chef");
+
+		save(access, "{\"region\":\"%s\",\"biography\":\"ok\"}".formatted("a".repeat(101)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.region").exists());
+		save(access, "{\"region\":\"ok\",\"biography\":\"%s\"}".formatted("a".repeat(1001)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.biography").exists());
+	}
+
+	@Test
+	void savingNeedsALoginAndTheCsrfToken() throws Exception {
+		createUser("chef");
+		Cookie access = loginAs("chef");
+
+		mvc.perform(put("/api/profile/me").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+				.andExpect(status().isUnauthorized());
+		mvc.perform(put("/api/profile/me").cookie(access).contentType(MediaType.APPLICATION_JSON).content("{}"))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
 	void needsALogin() throws Exception {
 		mvc.perform(get("/api/profile/me")).andExpect(status().isUnauthorized());
+	}
+
+	private org.springframework.test.web.servlet.ResultActions save(Cookie access, String body) throws Exception {
+		return mvc.perform(put("/api/profile/me").with(csrf()).cookie(access)
+				.contentType(MediaType.APPLICATION_JSON).content(body));
 	}
 
 	private User createUser(String username) {

@@ -22,6 +22,11 @@ export class ProfileService {
     return this.http.post<Profile>('/api/profile/image', body);
   }
 
+  /** Saves the region and biography. Empty text clears a field. */
+  update(changes: { region: string; biography: string }): Observable<Profile> {
+    return this.http.put<Profile>('/api/profile/me', changes);
+  }
+
   myProfile(): Observable<Profile> {
     return this.http.get<Profile>('/api/profile/me');
   }

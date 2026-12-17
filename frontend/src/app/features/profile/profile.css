@@ -1,9 +1,16 @@
+/* One centred column holding the title and both cards. */
+:host {
+  display: block;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
 h1 {
   font: var(--mat-sys-headline-medium);
+  text-align: center;
 }
 
 mat-card {
-  max-width: 480px;
   padding: 16px 8px;
 }
 
