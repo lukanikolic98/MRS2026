@@ -119,6 +119,69 @@ class AdminTests {
 		assertThat(asAdmin).isNotIn(401, 403);
 	}
 
+	@Test
+	void anAdministratorFindsUsersAndGrantsTheRole() throws Exception {
+		seeder.run(null);
+		User chef = regularUser("chef");
+		regularUser("baker");
+		Cookie admin = login("admin", "TestAdmin2026").andReturn().getResponse().getCookie("access_token");
+
+		mvc.perform(get("/api/admin/users").param("query", "CHE").cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].username").value("chef"))
+				.andExpect(jsonPath("$[0].email").value("chef@example.com"))
+				.andExpect(jsonPath("$[0].role").value("ROLE_USER"));
+		mvc.perform(get("/api/admin/users").cookie(admin)).andExpect(jsonPath("$.length()").value(3));
+
+		mvc.perform(post("/api/admin/users/" + chef.getId() + "/admin").with(csrf()).cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.role").value("ROLE_ADMIN"));
+		// Twice is fine.
+		mvc.perform(post("/api/admin/users/" + chef.getId() + "/admin").with(csrf()).cookie(admin))
+				.andExpect(status().isOk());
+
+		login("chef", "secret123").andExpect(jsonPath("$.role").value("ROLE_ADMIN"));
+	}
+
+	@Test
+	void regularUsersCannotFindOrGrantAnything() throws Exception {
+		User chef = regularUser("chef");
+		User baker = regularUser("baker");
+		Cookie user = login("chef", "secret123").andReturn().getResponse().getCookie("access_token");
+
+		mvc.perform(get("/api/admin/users").cookie(user)).andExpect(status().isForbidden());
+		mvc.perform(post("/api/admin/users/" + chef.getId() + "/admin").with(csrf()).cookie(user))
+				.andExpect(status().isForbidden());
+		mvc.perform(post("/api/admin/users/" + baker.getId() + "/admin").with(csrf()))
+				.andExpect(status().isUnauthorized());
+		assertThat(users.findById(chef.getId()).orElseThrow().getRole()).isEqualTo(Role.ROLE_USER);
+	}
+
+	@Test
+	void unknownAndDeactivatedUsersCannotBeGrantedTheRole() throws Exception {
+		seeder.run(null);
+		User sleeper = regularUser("sleeper");
+		sleeper.setEnabled(false);
+		users.save(sleeper);
+		Cookie admin = login("admin", "TestAdmin2026").andReturn().getResponse().getCookie("access_token");
+
+		mvc.perform(post("/api/admin/users/999999/admin").with(csrf()).cookie(admin)).andExpect(status().isNotFound());
+		mvc.perform(post("/api/admin/users/" + sleeper.getId() + "/admin").with(csrf()).cookie(admin))
+				.andExpect(status().isNotFound());
+		mvc.perform(get("/api/admin/users").param("query", "sleeper").cookie(admin))
+				.andExpect(jsonPath("$.length()").value(0));
+	}
+
+	private User regularUser(String username) {
+		User user = new User();
+		user.setUsername(username);
+		user.setEmail(username + "@example.com");
+		user.setPasswordHash(passwordEncoder.encode("secret123"));
+		user.setEnabled(true);
+		return users.save(user);
+	}
+
 	private ResultActions login(String login, String password) throws Exception {
 		return mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
 				.content("{\"login\":\"%s\",\"password\":\"%s\"}".formatted(login, password)));

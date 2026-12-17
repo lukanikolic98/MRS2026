@@ -1,2 +1,45 @@
 <h1>Admin</h1>
-<p>User management is coming soon.</p>
+<mat-card appearance="outlined">
+  <mat-card-content>
+    <h2>Users</h2>
+    <mat-form-field appearance="outline">
+      <mat-label>Find a user</mat-label>
+      <input matInput [formControl]="search" autocomplete="off" placeholder="Username or email" />
+      <mat-icon matSuffix aria-hidden="true">search</mat-icon>
+    </mat-form-field>
+
+    @if (failure()) {
+      <p class="failure" role="alert">{{ failure() }}</p>
+    }
+
+    @if (loading()) {
+      <mat-spinner diameter="32" aria-label="Loading users"></mat-spinner>
+    } @else if (users().length === 0) {
+      <p class="empty">No users found.</p>
+    } @else {
+      <ul>
+        @for (user of users(); track user.id) {
+          <li>
+            <div class="who">
+              <span class="name">{{ user.username }}</span>
+              <span class="email">{{ user.email }}</span>
+            </div>
+            @if (user.role === 'ROLE_ADMIN') {
+              <span class="badge"><mat-icon aria-hidden="true">verified_user</mat-icon>Admin</span>
+            } @else {
+              <button
+                matButton="outlined"
+                type="button"
+                [disabled]="granting() === user.id"
+                [attr.aria-label]="'Make ' + user.username + ' an administrator'"
+                (click)="grant(user)"
+              >
+                {{ granting() === user.id ? 'Saving…' : 'Make admin' }}
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </mat-card-content>
+</mat-card>
