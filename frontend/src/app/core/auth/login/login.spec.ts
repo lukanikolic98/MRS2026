@@ -32,6 +32,10 @@ describe('Login', () => {
     fixture.detectChanges();
   }
 
+  it('should link to the forgotten password page', () => {
+    expect(element.querySelector('a[href="/forgot-password"]')).not.toBeNull();
+  });
+
   it('should not send an empty form', () => {
     submit('', '');
 
