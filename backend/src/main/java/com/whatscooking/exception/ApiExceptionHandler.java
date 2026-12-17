@@ -6,6 +6,8 @@ import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -56,6 +58,24 @@ public class ApiExceptionHandler {
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	ErrorResponse invalidPasswordChange(InvalidPasswordChangeException exception) {
 		return new ErrorResponse(Map.of(exception.getField(), exception.getMessage()));
+	}
+
+	@ExceptionHandler(InvalidImageException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	ErrorResponse invalidImage(InvalidImageException exception) {
+		return new ErrorResponse(Map.of("image", exception.getMessage()));
+	}
+
+	@ExceptionHandler(MissingServletRequestPartException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	ErrorResponse noImage() {
+		return new ErrorResponse(Map.of("image", "Choose an image"));
+	}
+
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	@ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
+	ErrorResponse imageTooLarge() {
+		return new ErrorResponse(Map.of("image", "The image is too large. Choose one up to 2 MB."));
 	}
 
 	@ExceptionHandler(MailException.class)

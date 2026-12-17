@@ -31,6 +31,8 @@ public class SecurityConfig {
 		return http
 				.authorizeHttpRequests(requests -> requests
 						.requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+						// Profile images are public. Their names are random.
+						.requestMatchers(HttpMethod.GET, "/api/images/*").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/activate",
 								"/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/auth/forgot-password",
 								"/api/auth/reset-password")

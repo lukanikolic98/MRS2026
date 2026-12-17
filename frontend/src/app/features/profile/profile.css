@@ -14,18 +14,6 @@ mat-card-content {
   text-align: center;
 }
 
-.avatar {
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.avatar.default {
-  font-size: 112px;
-  color: var(--mat-sys-outline);
-}
-
 h2 {
   font: var(--mat-sys-headline-small);
   margin: 12px 0 4px;

@@ -1,0 +1,31 @@
+@if (shown(); as source) {
+  <img class="avatar" [src]="source" [alt]="username() + ' profile image'" />
+} @else {
+  <mat-icon class="avatar default" aria-label="Default profile image">account_circle</mat-icon>
+}
+
+<input
+  #file
+  class="file"
+  type="file"
+  [accept]="accept"
+  aria-label="Choose a profile image"
+  (change)="choose($event)"
+/>
+
+@if (chosen()) {
+  <div class="actions">
+    <button matButton="filled" type="button" [disabled]="saving()" (click)="save()">
+      {{ saving() ? 'Saving…' : 'Save image' }}
+    </button>
+    <button matButton type="button" [disabled]="saving()" (click)="cancel()">Cancel</button>
+  </div>
+} @else {
+  <button matButton type="button" (click)="file.click()">
+    <mat-icon aria-hidden="true">photo_camera</mat-icon>Change image
+  </button>
+}
+
+@if (failure()) {
+  <p class="failure" role="alert">{{ failure() }}</p>
+}

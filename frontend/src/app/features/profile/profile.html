@@ -2,17 +2,11 @@
 @if (profile(); as current) {
   <mat-card appearance="outlined">
     <mat-card-content>
-      @if (current.profileImage) {
-        <img
-          class="avatar"
-          [src]="current.profileImage"
-          [alt]="current.username + ' profile image'"
-        />
-      } @else {
-        <mat-icon class="avatar default" aria-label="Default profile image"
-          >account_circle</mat-icon
-        >
-      }
+      <app-profile-image
+        [image]="current.profileImage"
+        [username]="current.username"
+        (changed)="profile.set($event)"
+      />
       <h2>{{ current.username }}</h2>
       <dl>
         <div class="row">

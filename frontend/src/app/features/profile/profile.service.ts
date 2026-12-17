@@ -15,6 +15,13 @@ export interface Profile {
 export class ProfileService {
   private readonly http = inject(HttpClient);
 
+  /** Sends the chosen image and answers with the updated profile. */
+  changeImage(image: File): Observable<Profile> {
+    const body = new FormData();
+    body.append('image', image);
+    return this.http.post<Profile>('/api/profile/image', body);
+  }
+
   myProfile(): Observable<Profile> {
     return this.http.get<Profile>('/api/profile/me');
   }
