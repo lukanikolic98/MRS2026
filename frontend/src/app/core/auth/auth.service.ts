@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, of, shareReplay, tap, throwError } from 'rxjs';
 
 export interface RegisterRequest {
@@ -37,6 +37,8 @@ export class AuthService {
 
   /** The logged-in user, or null. The tokens are in cookies that scripts cannot read. */
   readonly currentUser = this.user.asReadonly();
+
+  readonly isAdmin = computed(() => this.user()?.role === 'ROLE_ADMIN');
 
   login(request: LoginRequest): Observable<User> {
     return this.http

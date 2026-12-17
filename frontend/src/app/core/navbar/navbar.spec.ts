@@ -28,6 +28,30 @@ describe('Navbar', () => {
     expect(account().textContent).not.toContain('Sign up');
   });
 
+  describe('Admin entry', () => {
+    const links = async (role: string) => {
+      TestBed.configureTestingModule({
+        providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      });
+      const fixture = TestBed.createComponent(Navbar);
+      TestBed.inject(AuthService).restoreSession().subscribe();
+      TestBed.inject(HttpTestingController)
+        .expectOne('/api/auth/me')
+        .flush({ id: 1, username: 'someone', email: 'someone@example.com', role });
+      await fixture.whenStable();
+      const anchors = (fixture.nativeElement as HTMLElement).querySelectorAll('nav a');
+      return Array.from(anchors, (link) => link.getAttribute('href'));
+    };
+
+    it('should be shown to an administrator', async () => {
+      expect(await links('ROLE_ADMIN')).toContain('/admin');
+    });
+
+    it('should be hidden from a regular user', async () => {
+      expect(await links('ROLE_USER')).not.toContain('/admin');
+    });
+  });
+
   it('should link to the four main pages', async () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],

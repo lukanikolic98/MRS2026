@@ -38,6 +38,7 @@ public class SecurityConfig {
 						// The local database viewer, which has its own login form
 						.requestMatchers("/h2-console/**").permitAll()
 						.requestMatchers("/error").permitAll()
+						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 						.anyRequest().authenticated())
 				// The token travels in a cookie, so requests that change data need the CSRF token too
 				.csrf(csrf -> csrf.spa().ignoringRequestMatchers("/h2-console/**"))
