@@ -5,12 +5,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 import { ChangePassword } from './change-password/change-password';
+import { ProfileImage } from './profile-image/profile-image';
 import { Profile as ProfileData, ProfileService } from './profile.service';
 
 @Component({
   selector: 'app-profile',
   imports: [
     ChangePassword,
+    ProfileImage,
     MatButtonModule,
     MatCardModule,
     MatIconModule,
