@@ -9,6 +9,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.whatscooking.dto.ProfileResponse;
 import com.whatscooking.dto.UpdateProfileRequest;
 import com.whatscooking.model.User;
+import com.whatscooking.repository.RecipeRepository;
 import com.whatscooking.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -19,6 +20,7 @@ public class ProfileService {
 
 	private final UserRepository users;
 	private final ProfileImageStorage imageStorage;
+	private final RecipeRepository recipes;
 
 	public Optional<ProfileResponse> findProfile(Long userId) {
 		return users.findById(userId)
@@ -62,8 +64,8 @@ public class ProfileService {
 		return Optional.of(ProfileResponse.from(user, countPublishedRecipes(user)));
 	}
 
-	/** Recipes do not exist yet, so nobody has published any. */
+	/** Every recipe is published as soon as it is created. */
 	private long countPublishedRecipes(User user) {
-		return 0;
+		return recipes.countByAuthor(user);
 	}
 }

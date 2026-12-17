@@ -14,6 +14,20 @@ export const routes: Routes = [
     loadComponent: () => import('./features/recipes/recipes').then((m) => m.Recipes),
   },
   {
+    path: 'recipes/new',
+    title: 'New recipe | whatscooking',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/recipes/recipe-form/recipe-form').then((m) => m.RecipeForm),
+  },
+  {
+    path: 'recipes/:id',
+    title: 'Recipe | whatscooking',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/recipes/recipe-details/recipe-details').then((m) => m.RecipeDetails),
+  },
+  {
     path: 'favorites',
     title: 'Favorites | whatscooking',
     canActivate: [authGuard],

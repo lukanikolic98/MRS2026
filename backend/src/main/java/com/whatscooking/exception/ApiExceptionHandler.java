@@ -68,8 +68,15 @@ public class ApiExceptionHandler {
 
 	@ExceptionHandler(MissingServletRequestPartException.class)
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
-	ErrorResponse noImage() {
-		return new ErrorResponse(Map.of("image", "Choose an image"));
+	ErrorResponse missingPart(MissingServletRequestPartException exception) {
+		String part = exception.getRequestPartName();
+		return new ErrorResponse(Map.of(part, "photo".equals(part) ? "Choose a photo" : "Choose an image"));
+	}
+
+	@ExceptionHandler(InvalidInputException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	ErrorResponse invalidInput(InvalidInputException exception) {
+		return new ErrorResponse(Map.of(exception.getField(), exception.getMessage()));
 	}
 
 	@ExceptionHandler(MaxUploadSizeExceededException.class)

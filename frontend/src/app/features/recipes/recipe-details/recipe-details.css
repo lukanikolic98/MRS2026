@@ -1,0 +1,64 @@
+:host {
+  display: block;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+h1 {
+  font: var(--mat-sys-headline-medium);
+  margin: 16px 0 4px;
+}
+
+.photo {
+  width: 100%;
+  max-height: 360px;
+  object-fit: cover;
+}
+
+.author {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.region {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.region mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+dl {
+  display: flex;
+  gap: 32px;
+  margin: 16px 0 0;
+}
+
+dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+dd {
+  margin: 4px 0 0 32px;
+}
+
+.failure {
+  color: var(--mat-sys-error);
+}
+
+.author a {
+  color: var(--mat-sys-primary);
+  font-weight: 500;
+}

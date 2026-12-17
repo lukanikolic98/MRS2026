@@ -1,0 +1,75 @@
+:host {
+  display: block;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+h1 {
+  font: var(--mat-sys-headline-medium);
+  text-align: center;
+}
+
+mat-card {
+  padding: 16px 8px;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.time {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+legend,
+.label {
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+.time-fields {
+  display: flex;
+  gap: 16px;
+}
+
+.time-fields mat-form-field {
+  flex: 1;
+}
+
+.photo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.file {
+  display: none;
+}
+
+.photo img {
+  max-width: 100%;
+  max-height: 240px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.failure {
+  color: var(--mat-sys-error);
+  margin: 0;
+}
