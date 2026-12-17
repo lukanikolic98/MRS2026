@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.whatscooking.dto.ProfileResponse;
+import com.whatscooking.dto.UpdateProfileRequest;
 import com.whatscooking.model.User;
 import com.whatscooking.repository.UserRepository;
 
@@ -23,6 +24,22 @@ public class ProfileService {
 		return users.findById(userId)
 				.filter(User::isEnabled)
 				.map(user -> ProfileResponse.from(user, countPublishedRecipes(user)));
+	}
+
+	/** Only the region and biography change; the username and everything else stay as they are. */
+	@Transactional
+	public Optional<ProfileResponse> update(Long userId, UpdateProfileRequest request) {
+		return users.findById(userId)
+				.filter(User::isEnabled)
+				.map(user -> {
+					user.setRegion(blankToNull(request.region()));
+					user.setBiography(blankToNull(request.biography()));
+					return ProfileResponse.from(user, countPublishedRecipes(user));
+				});
+	}
+
+	private static String blankToNull(String value) {
+		return value == null || value.isBlank() ? null : value.strip();
 	}
 
 	@Transactional

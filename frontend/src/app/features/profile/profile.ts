@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 import { ChangePassword } from './change-password/change-password';
+import { ProfileEdit } from './profile-edit/profile-edit';
 import { ProfileImage } from './profile-image/profile-image';
 import { Profile as ProfileData, ProfileService } from './profile.service';
 
@@ -13,6 +14,7 @@ import { Profile as ProfileData, ProfileService } from './profile.service';
   imports: [
     ChangePassword,
     ProfileImage,
+    ProfileEdit,
     MatButtonModule,
     MatCardModule,
     MatIconModule,
@@ -27,6 +29,7 @@ export class Profile implements OnInit {
 
   protected readonly profile = signal<ProfileData | null>(null);
   protected readonly failed = signal(false);
+  protected readonly editing = signal(false);
 
   ngOnInit(): void {
     this.load();

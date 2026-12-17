@@ -6,6 +6,10 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import jakarta.validation.Valid;
+import com.whatscooking.dto.UpdateProfileRequest;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,6 +32,15 @@ public class ProfileController {
 	public ResponseEntity<ProfileResponse> changeImage(@AuthenticationPrincipal Long userId,
 			@RequestPart("image") MultipartFile image) {
 		return profileService.changeImage(userId, image)
+				.map(ResponseEntity::ok)
+				.orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
+	}
+
+	/** Replaces the region and biography. Answers with the updated profile. */
+	@PutMapping("/me")
+	public ResponseEntity<ProfileResponse> updateProfile(@AuthenticationPrincipal Long userId,
+			@Valid @RequestBody UpdateProfileRequest request) {
+		return profileService.update(userId, request)
 				.map(ResponseEntity::ok)
 				.orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
 	}
