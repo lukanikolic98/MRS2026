@@ -1,4 +1,11 @@
-<h2>Recipes</h2>
+<div class="heading">
+  <h2>Recipes</h2>
+  @if (own()) {
+    <a matButton="filled" routerLink="/recipes/new"
+      ><mat-icon aria-hidden="true">add</mat-icon>Add recipe</a
+    >
+  }
+</div>
 @if (recipes(); as list) {
   @if (list.length) {
     <ul class="recipes">
@@ -18,6 +25,31 @@
               </span>
             </span>
           </a>
+          @if (own()) {
+            <!-- Editing and deleting come with their own stories. Until then the buttons only show where they will be. -->
+            <div class="actions">
+              <button
+                matIconButton
+                type="button"
+                disabled
+                disabledInteractive
+                matTooltip="Coming soon"
+                [attr.aria-label]="'Edit ' + recipe.title"
+              >
+                <mat-icon aria-hidden="true">edit</mat-icon>
+              </button>
+              <button
+                matIconButton
+                type="button"
+                disabled
+                disabledInteractive
+                matTooltip="Coming soon"
+                [attr.aria-label]="'Delete ' + recipe.title"
+              >
+                <mat-icon aria-hidden="true">delete</mat-icon>
+              </button>
+            </div>
+          }
         </li>
       }
     </ul>

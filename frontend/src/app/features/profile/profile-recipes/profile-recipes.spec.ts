@@ -54,6 +54,37 @@ describe('ProfileRecipes', () => {
     expect(items[1].textContent).toContain('10 min');
   });
 
+  it('should offer to add a recipe and show edit and delete on my own recipes', async () => {
+    fixture.componentRef.setInput('own', true);
+    await show([recipe(4, 'Pancakes'), recipe(3, 'Bread')]);
+
+    expect(element.querySelector('a[href="/recipes/new"]')?.textContent).toContain('Add recipe');
+    const buttons = Array.from(element.querySelectorAll('.actions button'));
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Edit Pancakes',
+      'Delete Pancakes',
+      'Edit Bread',
+      'Delete Bread',
+    ]);
+    // Editing and deleting come later, so for now the buttons cannot be used.
+    expect(buttons.every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+  });
+
+  it('should offer to add a recipe even when I have none', async () => {
+    fixture.componentRef.setInput('own', true);
+    await show([]);
+
+    expect(element.querySelector('a[href="/recipes/new"]')).not.toBeNull();
+  });
+
+  it("should not show add, edit or delete on another user's recipes", async () => {
+    await show([recipe(4, 'Pancakes')]);
+
+    expect(element.querySelector('a[href="/recipes/new"]')).toBeNull();
+    expect(element.querySelector('.actions')).toBeNull();
+    expect(element.querySelector('button')).toBeNull();
+  });
+
   it('should say that another user has no recipes', async () => {
     await show([]);
 
