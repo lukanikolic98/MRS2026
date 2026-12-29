@@ -54,6 +54,8 @@ describe('UserProfile', () => {
     expect(element.textContent).toContain('Paris');
     expect(element.textContent).toContain('Bread.');
     expect(element.querySelector('button, input, textarea')).toBeNull();
+    // The favorites are private, so another user's profile has no link to them.
+    expect(element.querySelector('a[href="/favorites"]')).toBeNull();
   });
 
   it("should say that the user hasn't published any recipes", async () => {
