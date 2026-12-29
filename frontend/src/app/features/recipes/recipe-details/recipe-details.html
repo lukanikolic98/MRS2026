@@ -18,6 +18,17 @@
           <mat-chip>{{ diet.name }}</mat-chip>
         }
       </mat-chip-set>
+      @if (current.allergens.length) {
+        <div class="allergens" role="status">
+          <mat-icon aria-hidden="true">warning</mat-icon>
+          <span>
+            <strong>Contains:</strong>
+            {{ allergenNames(current) }}
+          </span>
+        </div>
+      } @else if (current.ingredients.length) {
+        <p class="no-allergens">No known allergens</p>
+      }
       <dl>
         <div>
           <dt><mat-icon aria-hidden="true">schedule</mat-icon>Total time</dt>

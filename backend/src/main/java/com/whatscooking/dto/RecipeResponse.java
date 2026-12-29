@@ -11,7 +11,7 @@ import com.whatscooking.model.RecipeIngredient;
 
 public record RecipeResponse(Long id, String title, String author, Item mealType, Item dishType,
 		List<Item> dietTypes, int servings, long totalTimeSeconds, String mainPhoto, String region,
-		List<IngredientLine> ingredients, Instant createdAt) {
+		List<IngredientLine> ingredients, List<Item> allergens, Instant createdAt) {
 
 	/** Branded ingredients carry their display color. The quantity is null for "to taste". */
 	public record IngredientLine(Long ingredientId, String name, String displayColor, BigDecimal quantity,
@@ -40,6 +40,8 @@ public record RecipeResponse(Long id, String title, String author, Item mealType
 				recipe.getDietTypes().stream().map(Item::from).sorted(Comparator.comparing(Item::name)).toList(),
 				recipe.getServings(), recipe.getTotalTimeSeconds(), recipe.getMainPhoto(),
 				recipe.getRegion() == null || recipe.getRegion().isBlank() ? null : recipe.getRegion(),
-				recipe.getIngredients().stream().map(IngredientLine::from).toList(), recipe.getCreatedAt());
+				recipe.getIngredients().stream().map(IngredientLine::from).toList(),
+				recipe.allergens().stream().map(Item::from).sorted(Comparator.comparing(Item::name)).toList(),
+				recipe.getCreatedAt());
 	}
 }

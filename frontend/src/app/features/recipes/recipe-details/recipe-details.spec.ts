@@ -40,6 +40,10 @@ const RECIPE: Recipe = {
       unit: { id: 1, name: 'Gram', symbol: 'g' },
     },
   ],
+  allergens: [
+    { id: 1, name: 'Gluten' },
+    { id: 2, name: 'Milk' },
+  ],
   createdAt: '2026-12-17T10:00:00Z',
 };
 
@@ -91,6 +95,23 @@ describe('RecipeDetails', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('.ingredients')).toBeNull();
+  });
+
+  it('should highlight the allergens of the recipe', async () => {
+    http.expectOne('/api/recipes/7').flush(RECIPE);
+    await fixture.whenStable();
+
+    const box = element.querySelector('.allergens');
+    expect(box?.textContent).toContain('Contains:');
+    expect(box?.textContent).toContain('Gluten, Milk');
+  });
+
+  it('should say when the ingredients bring no allergens', async () => {
+    http.expectOne('/api/recipes/7').flush({ ...RECIPE, allergens: [] });
+    await fixture.whenStable();
+
+    expect(element.querySelector('.allergens')).toBeNull();
+    expect(element.textContent).toContain('No known allergens');
   });
 
   it('should leave out the region when the author had none', async () => {

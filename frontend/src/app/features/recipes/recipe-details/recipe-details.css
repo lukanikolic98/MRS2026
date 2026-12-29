@@ -36,6 +36,22 @@ h1 {
   height: 18px;
 }
 
+.allergens {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.no-allergens {
+  margin: 16px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
 dl {
   display: flex;
   gap: 32px;

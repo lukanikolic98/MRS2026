@@ -131,6 +131,16 @@
               }
             </div>
           }
+          @if (ingredientRows().length) {
+            <div class="allergens" role="status">
+              <mat-icon aria-hidden="true">warning</mat-icon>
+              @if (allergens().length) {
+                <span>Allergens: {{ allergens().join(', ') }}</span>
+              } @else {
+                <span>No known allergens</span>
+              }
+            </div>
+          }
         </section>
 
         <div class="photo">

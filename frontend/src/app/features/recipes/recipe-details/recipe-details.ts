@@ -35,6 +35,10 @@ export class RecipeDetails {
   protected readonly status = signal<'loading' | 'missing' | 'failed' | 'loaded'>('loading');
   protected readonly formatDuration = formatDuration;
 
+  protected allergenNames(recipe: Recipe): string {
+    return recipe.allergens.map((a) => a.name).join(', ');
+  }
+
   constructor() {
     effect(() => this.load(this.id()));
   }
