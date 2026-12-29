@@ -8,6 +8,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { ProfileDetails } from '../profile-details/profile-details';
+import { ProfileLayout } from '../profile-layout/profile-layout';
+import { ProfileRecipes } from '../profile-recipes/profile-recipes';
 import { Profile, ProfileService } from '../profile.service';
 
 /** Another user's profile: the same public data as one's own, with nothing to edit. */
@@ -15,6 +17,8 @@ import { Profile, ProfileService } from '../profile.service';
   selector: 'app-user-profile',
   imports: [
     ProfileDetails,
+    ProfileLayout,
+    ProfileRecipes,
     RouterLink,
     MatButtonModule,
     MatCardModule,

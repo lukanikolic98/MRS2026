@@ -1,13 +1,19 @@
-/* One centred column holding the title and both cards. */
+/* The profile card is the left column of the layout, so it is not centred in the page. */
 :host {
   display: block;
-  max-width: 480px;
-  margin: 0 auto;
 }
 
 h1 {
   font: var(--mat-sys-headline-medium);
-  text-align: center;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 mat-card {
@@ -24,6 +30,20 @@ mat-card-content {
 h2 {
   font: var(--mat-sys-headline-small);
   margin: 12px 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.back {
+  align-self: flex-start;
+  margin-bottom: 12px;
 }
 
 .failure {
