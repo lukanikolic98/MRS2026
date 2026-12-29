@@ -12,7 +12,7 @@ import com.whatscooking.model.RecipeStep;
 
 public record RecipeResponse(Long id, String title, String author, Item mealType, Item dishType,
 		List<Item> dietTypes, int servings, long totalTimeSeconds, String mainPhoto, String region,
-		List<IngredientLine> ingredients, List<Item> allergens, List<StepView> steps, Instant createdAt) {
+		List<IngredientLine> ingredients, List<Item> allergens, List<StepView> steps, String story, List<String> photos, Instant createdAt) {
 
 	/** A step with its place in the preparation, starting at 1. */
 	public record StepView(int position, String title, String text,
@@ -54,6 +54,8 @@ public record RecipeResponse(Long id, String title, String author, Item mealType
 				recipe.getRegion() == null || recipe.getRegion().isBlank() ? null : recipe.getRegion(),
 				recipe.getIngredients().stream().map(IngredientLine::from).toList(),
 				recipe.allergens().stream().map(Item::from).sorted(Comparator.comparing(Item::name)).toList(),
-				recipe.getSteps().stream().map(StepView::from).toList(), recipe.getCreatedAt());
+				recipe.getSteps().stream().map(StepView::from).toList(),
+				recipe.getStory() == null || recipe.getStory().isBlank() ? null : recipe.getStory(),
+				List.copyOf(recipe.getPhotos()), recipe.getCreatedAt());
 	}
 }

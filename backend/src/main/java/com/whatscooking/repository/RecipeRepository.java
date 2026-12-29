@@ -13,6 +13,6 @@ public interface RecipeRepository extends JpaRepository<Recipe, Long> {
 	long countByAuthor(User author);
 
 	@EntityGraph(attributePaths = { "author", "mealType", "dishType", "dietTypes", "ingredients",
-			"ingredients.ingredient", "ingredients.ingredient.allergens", "ingredients.unit", "steps", "steps.photos" })
+			"ingredients.ingredient", "ingredients.ingredient.allergens", "ingredients.unit", "photos", "steps", "steps.photos" })
 	Optional<Recipe> findWithDetailsById(Long id);
 }

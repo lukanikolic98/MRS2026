@@ -71,7 +71,7 @@ public class ApiExceptionHandler {
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	ErrorResponse missingPart(MissingServletRequestPartException exception) {
 		String part = exception.getRequestPartName();
-		return new ErrorResponse(Map.of(part, "photo".equals(part) ? "Choose a photo" : "Choose an image"));
+		return new ErrorResponse(Map.of(part, "photo".equals(part) ? "Choose a cover photo" : "Choose an image"));
 	}
 
 	/** A value that cannot be read, such as a preparation type that does not exist. */

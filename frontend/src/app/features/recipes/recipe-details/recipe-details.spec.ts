@@ -62,6 +62,8 @@ const RECIPE: Recipe = {
       photos: [],
     },
   ],
+  story: 'My grandmother made it\nevery Sunday.',
+  photos: ['/api/images/x.png', '/api/images/y.png'],
   createdAt: '2026-12-17T10:00:00Z',
 };
 
@@ -140,6 +142,27 @@ describe('RecipeDetails', () => {
     ]);
     expect(first[0].alt).toBe('Photo 1 of step 1');
     expect(steps[1].querySelector('img')).toBeNull();
+  });
+
+  it('should show the story and the additional photos', async () => {
+    http.expectOne('/api/recipes/7').flush(RECIPE);
+    await fixture.whenStable();
+
+    expect(element.querySelector('.story')?.textContent).toContain('My grandmother made it');
+    const photos = Array.from(element.querySelectorAll('.more-photos img'));
+    expect(photos.map((img) => img.getAttribute('src'))).toEqual([
+      '/api/images/x.png',
+      '/api/images/y.png',
+    ]);
+  });
+
+  it('should leave out the story and the additional photos when there are none', async () => {
+    http.expectOne('/api/recipes/7').flush({ ...RECIPE, story: null, photos: [] });
+    await fixture.whenStable();
+
+    expect(element.querySelector('.story')).toBeNull();
+    expect(element.querySelector('.more-photos')).toBeNull();
+    expect(element.textContent).not.toContain('Story');
   });
 
   it('should not show a preparation section for a recipe without steps', async () => {

@@ -47,7 +47,7 @@ type IngredientRow = FormGroup<{
 }>;
 
 /** A photo chosen for a step, with the address its preview is shown from. */
-interface StepPhoto {
+interface ChosenPhoto {
   file: File;
   url: string;
 }
@@ -55,7 +55,7 @@ interface StepPhoto {
 const MAX_STEP_PHOTOS = 10;
 
 type StepRow = FormGroup<{
-  photos: FormControl<StepPhoto[]>;
+  photos: FormControl<ChosenPhoto[]>;
   title: FormControl<string>;
   text: FormControl<string>;
   preparationType: FormControl<string | null>;
@@ -77,13 +77,14 @@ const QUANTITY_MESSAGES: Record<string, string> = {
 
 const UNIT_MESSAGES: Record<string, string> = { required: 'Choose a unit' };
 
-type Field = 'title' | 'mealTypeId' | 'dishTypeId' | 'dietTypeIds' | 'servings';
+type Field = 'title' | 'mealTypeId' | 'dishTypeId' | 'dietTypeIds' | 'servings' | 'story';
 
 const MESSAGES: Record<Field, Record<string, string>> = {
   title: { required: 'Enter a title', maxlength: 'Use at most 150 characters' },
   mealTypeId: { required: 'Choose a meal type' },
   dishTypeId: { required: 'Choose a dish type' },
   dietTypeIds: { required: 'Choose at least one diet type' },
+  story: { maxlength: 'Use at most 5000 characters' },
   servings: {
     required: 'Enter the number of servings',
     min: 'Use at least 1 serving',
@@ -125,6 +126,7 @@ export class RecipeForm implements OnInit, OnDestroy {
       Validators.min(1),
       Validators.max(100),
     ]),
+    story: ['', Validators.maxLength(5000)],
     hours: this.formBuilder.control<number | null>(0, [Validators.min(0), Validators.max(99)]),
     minutes: this.formBuilder.control<number | null>(0, [Validators.min(0), Validators.max(59)]),
     ingredients: new FormArray<IngredientRow>([]),
@@ -142,6 +144,10 @@ export class RecipeForm implements OnInit, OnDestroy {
   protected readonly photo = signal<File | null>(null);
   protected readonly preview = signal<string | null>(null);
   protected readonly photoError = signal('');
+  /** Additional photos of the recipe, shown after the story. */
+  protected readonly extraPhotos = signal<ChosenPhoto[]>([]);
+  protected readonly extraPhotosError = signal('');
+  protected readonly maxStoryLength = 5000;
   /** Problems with the photos chosen for a step, by the key of the step. */
   protected readonly stepPhotoErrors = signal<Record<number, string>>({});
   protected readonly timeServerError = signal('');
@@ -304,6 +310,7 @@ export class RecipeForm implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.dropPreview();
+    this.extraPhotos().forEach((photo) => URL.revokeObjectURL(photo.url));
     this.form.controls.steps.controls.forEach((row) =>
       row.controls.photos.value.forEach((photo) => URL.revokeObjectURL(photo.url)),
     );
@@ -336,7 +343,7 @@ export class RecipeForm implements OnInit, OnDestroy {
   protected addStep(): void {
     const row: StepRow = this.formBuilder.group(
       {
-        photos: this.formBuilder.control<StepPhoto[]>([]),
+        photos: this.formBuilder.control<ChosenPhoto[]>([]),
         title: ['', Validators.maxLength(150)],
         text: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(2000)]],
         preparationType: this.formBuilder.control<string | null>(null, Validators.required),
@@ -360,21 +367,47 @@ export class RecipeForm implements OnInit, OnDestroy {
     // Lets the same files be chosen again after removing them.
     input.value = '';
     const row = this.form.controls.steps.at(index);
-    const chosen = [...row.controls.photos.value];
+    const { photos, error } = this.addPhotos(row.controls.photos.value, files, 'per step');
+    row.controls.photos.setValue(photos);
+    this.setStepPhotoError(row, error);
+  }
+
+  protected chooseExtraPhotos(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    const { photos, error } = this.addPhotos(this.extraPhotos(), files, 'in all');
+    this.extraPhotos.set(photos);
+    this.extraPhotosError.set(error);
+  }
+
+  protected removeExtraPhoto(index: number): void {
+    const photos = [...this.extraPhotos()];
+    URL.revokeObjectURL(photos.splice(index, 1)[0].url);
+    this.extraPhotos.set(photos);
+    this.extraPhotosError.set('');
+  }
+
+  /** Adds the files that can be used to the photos already chosen and says why others were left out. */
+  private addPhotos(
+    chosen: ChosenPhoto[],
+    files: File[],
+    where: string,
+  ): { photos: ChosenPhoto[]; error: string } {
+    const photos = [...chosen];
     let error = '';
     for (const file of files) {
       if (!PHOTO_TYPES.includes(file.type)) {
         error = 'Use PNG, JPEG, WebP or GIF images';
       } else if (file.size > MAX_PHOTO_BYTES) {
         error = 'A photo is too large. Choose photos up to 2 MB each.';
-      } else if (chosen.length >= MAX_STEP_PHOTOS) {
-        error = `Use at most ${MAX_STEP_PHOTOS} photos per step`;
+      } else if (photos.length >= MAX_STEP_PHOTOS) {
+        error = `Use at most ${MAX_STEP_PHOTOS} photos ${where}`;
       } else {
-        chosen.push({ file, url: URL.createObjectURL(file) });
+        photos.push({ file, url: URL.createObjectURL(file) });
       }
     }
-    row.controls.photos.setValue(chosen);
-    this.setStepPhotoError(row, error);
+    return { photos, error };
   }
 
   protected removeStepPhoto(index: number, photoIndex: number): void {
@@ -473,7 +506,7 @@ export class RecipeForm implements OnInit, OnDestroy {
     const total = this.totalSeconds();
     const photo = this.photo();
     if (!photo) {
-      this.photoError.set('Choose a photo');
+      this.photoError.set('Choose a cover photo');
     }
     this.form.markAllAsTouched();
     if (this.form.invalid || total === null || total < 60 || total > MAX_TOTAL_SECONDS || !photo) {
@@ -496,6 +529,7 @@ export class RecipeForm implements OnInit, OnDestroy {
             quantity: row.quantity,
             unitId: row.unitId!,
           })),
+          story: value.story.trim() || null,
           steps: value.steps.map((step, i) => ({
             title: step.title.trim() || null,
             text: step.text.trim(),
@@ -505,6 +539,7 @@ export class RecipeForm implements OnInit, OnDestroy {
         },
         photo,
         value.steps.map((step) => step.photos.map((p) => p.file)),
+        this.extraPhotos().map((p) => p.file),
       )
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
@@ -558,6 +593,10 @@ export class RecipeForm implements OnInit, OnDestroy {
         shown = true;
       }
     });
+    if (messages['extraPhotos']) {
+      this.extraPhotosError.set(messages['extraPhotos']);
+      shown = true;
+    }
     const photo = messages['photo'] ?? messages['image'];
     if (photo) {
       this.photoError.set(photo);

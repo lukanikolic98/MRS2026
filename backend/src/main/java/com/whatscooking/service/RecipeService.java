@@ -40,6 +40,7 @@ import lombok.RequiredArgsConstructor;
 public class RecipeService {
 	private static final long MAX_TOTAL_SECONDS = 2_592_000;
 	private static final int MAX_STEP_PHOTOS = 10;
+	private static final int MAX_EXTRA_PHOTOS = 10;
 
 
 	private final RecipeRepository recipes;
@@ -57,7 +58,7 @@ public class RecipeService {
 	 */
 	@Transactional
 	public RecipeResponse create(Long authorId, CreateRecipeRequest request, MultipartFile photo,
-			Map<Integer, List<MultipartFile>> stepPhotos) {
+			List<MultipartFile> extraPhotos, Map<Integer, List<MultipartFile>> stepPhotos) {
 		User author = users.findById(authorId).filter(User::isEnabled).orElseThrow(InvalidCredentialsException::new);
 		Recipe recipe = new Recipe();
 		recipe.setAuthor(author);
@@ -82,15 +83,22 @@ public class RecipeService {
 			recipe.setTotalTimeSeconds(stepsTotal);
 		}
 		if (photo == null || photo.isEmpty()) {
-			throw new InvalidInputException("photo", "Choose a photo");
+			throw new InvalidInputException("photo", "Choose a cover photo");
 		}
 		Map<Integer, List<MultipartFile>> photosOfSteps = stepPhotos == null ? Map.of() : stepPhotos;
+		recipe.setStory(request.story() == null || request.story().isBlank() ? null : request.story().strip());
+		List<MultipartFile> extras = (extraPhotos == null ? List.<MultipartFile>of() : extraPhotos).stream()
+				.filter(file -> !file.isEmpty()).toList();
+		if (extras.size() > MAX_EXTRA_PHOTOS) {
+			throw new InvalidInputException("extraPhotos", "Use at most " + MAX_EXTRA_PHOTOS + " additional photos");
+		}
 		checkStepPhotos(recipe, photosOfSteps);
 		// The photos are stored last, after everything else is known to be valid. If anything goes
 		// wrong from here on, the files stored so far are removed again.
 		List<String> stored = new ArrayList<>();
 		try {
 			recipe.setMainPhoto(store(photo, "photo", stored));
+			extras.forEach(file -> recipe.getPhotos().add(store(file, "extraPhotos", stored)));
 			photosOfSteps.forEach((index, files) -> files.stream().filter(file -> !file.isEmpty()).forEach(
 					file -> recipe.getSteps().stream().filter(step -> step.getPosition() == index + 1).findFirst()
 							.orElseThrow().getPhotos().add(store(file, "stepPhotos[" + index + "]", stored))));

@@ -36,9 +36,10 @@ public class RecipeController {
 	private final RecipeService recipeService;
 
 	/**
-	 * Publishes a recipe from its data (the "recipe" part, JSON), its main photo (the "photo" part)
+	 * Publishes a recipe from its data (the "recipe" part, JSON), its cover photo (the "photo" part)
 	 * and the photos of its steps. The photos of the first step are the parts named
-	 * "stepPhotos[0]", of the second "stepPhotos[1]", and so on. A name can be used many times.
+	 * "stepPhotos[0]", of the second "stepPhotos[1]", and so on. The additional photos of the recipe
+	 * are the parts named "extraPhotos". A name can be used many times.
 	 */
 	@PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<RecipeResponse> create(@AuthenticationPrincipal Long userId,
@@ -52,7 +53,8 @@ public class RecipeController {
 				stepPhotos.put(Integer.parseInt(matcher.group(1)), files);
 			}
 		});
-		RecipeResponse created = recipeService.create(userId, recipe, photo, stepPhotos);
+		List<MultipartFile> extraPhotos = request.getFiles("extraPhotos");
+		RecipeResponse created = recipeService.create(userId, recipe, photo, extraPhotos, stepPhotos);
 		return ResponseEntity.created(URI.create("/api/recipes/" + created.id())).body(created);
 	}
 

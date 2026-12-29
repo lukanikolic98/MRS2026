@@ -369,6 +369,59 @@ class RecipeTests {
 	}
 
 	@Test
+	void savesTheStoryAndTheAdditionalPhotos() throws Exception {
+		var request = multipart("/api/recipes")
+				.file(recipePart(validJson().replaceFirst("}$", ",\"story\":\"  My grandmother's recipe.  \"}")))
+				.file(photoPart(PNG)).file(new MockMultipartFile("extraPhotos", "a.png", "image/png", PNG))
+				.file(new MockMultipartFile("extraPhotos", "b.png", "image/png", PNG)).with(csrf()).cookie(access);
+
+		String location = mvc.perform(request).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.story").value("My grandmother's recipe."))
+				.andExpect(jsonPath("$.photos.length()").value(2))
+				.andExpect(jsonPath("$.photos[0]").value(org.hamcrest.Matchers.startsWith("/api/images/")))
+				.andReturn().getResponse().getHeader("Location");
+
+		mvc.perform(get(location).cookie(access)).andExpect(jsonPath("$.story").value("My grandmother's recipe."))
+				.andExpect(jsonPath("$.photos.length()").value(2));
+		try (var files = Files.list(uploads)) {
+			assertThat(files.count()).isEqualTo(3);
+		}
+	}
+
+	@Test
+	void aRecipeWithoutAStoryOrAdditionalPhotosHasNeither() throws Exception {
+		publish(validJson().replaceFirst("}$", ",\"story\":\"   \"}"), PNG).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.story").isEmpty()).andExpect(jsonPath("$.photos").isEmpty());
+		publish(validJson(), PNG).andExpect(status().isCreated()).andExpect(jsonPath("$.story").isEmpty());
+	}
+
+	@Test
+	void refusesAStoryThatIsTooLongAndBadOrTooManyAdditionalPhotos() throws Exception {
+		publish(validJson().replaceFirst("}$", ",\"story\":\"" + "x".repeat(5001) + "\"}"), PNG)
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.story").exists());
+
+		var notAnImage = multipart("/api/recipes").file(recipePart(validJson())).file(photoPart(PNG))
+				.file(new MockMultipartFile("extraPhotos", "a.png", "image/png", PNG))
+				.file(new MockMultipartFile("extraPhotos", "b.png", "image/png", "nope".getBytes())).with(csrf())
+				.cookie(access);
+		mvc.perform(notAnImage).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.extraPhotos").value("Use a PNG, JPEG, WebP or GIF image"));
+
+		var tooMany = multipart("/api/recipes").file(recipePart(validJson())).file(photoPart(PNG)).with(csrf())
+				.cookie(access);
+		for (int i = 0; i < 11; i++) {
+			tooMany.file(new MockMultipartFile("extraPhotos", "a.png", "image/png", PNG));
+		}
+		mvc.perform(tooMany).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.extraPhotos").value("Use at most 10 additional photos"));
+
+		assertThat(recipes.count()).isZero();
+		try (var files = Files.list(uploads)) {
+			assertThat(files.count()).isZero();
+		}
+	}
+
+	@Test
 	void theCatalogListsTheNinePreparationTypes() throws Exception {
 		mvc.perform(get("/api/catalog").cookie(access)).andExpect(status().isOk())
 				.andExpect(jsonPath("$.preparationTypes.length()").value(9))
@@ -475,7 +528,7 @@ class RecipeTests {
 		return mvc.perform(request);
 	}
 
-	/** Publishes with a main photo and the given number of photos for each step (by index). */
+	/** Publishes with a cover photo and the given number of photos for each step (by index). */
 	private ResultActions publishWithStepPhotos(String json, java.util.Map<Integer, Integer> photosPerStep)
 			throws Exception {
 		var request = multipart("/api/recipes").file(recipePart(json)).file(photoPart(PNG)).with(csrf())
