@@ -33,6 +33,8 @@ export interface RecipeStep {
   text: string;
   preparationType: PreparationType;
   durationSeconds: number | null;
+  /** Image URLs, in the order they were added. */
+  photos: string[];
 }
 
 export interface NewRecipeIngredient {
@@ -74,11 +76,15 @@ export interface Recipe {
 export class RecipeService {
   private readonly http = inject(HttpClient);
 
-  /** Publishes a recipe with its main photo. */
-  create(recipe: NewRecipe, photo: File): Observable<Recipe> {
+  /** Publishes a recipe with its main photo and the photos of its steps (one list per step). */
+  create(recipe: NewRecipe, photo: File, stepPhotos: File[][] = []): Observable<Recipe> {
     const body = new FormData();
     body.append('recipe', new Blob([JSON.stringify(recipe)], { type: 'application/json' }));
     body.append('photo', photo);
+    // The photos of the step at position i are the parts named stepPhotos[i].
+    stepPhotos.forEach((files, index) =>
+      files.forEach((file) => body.append(`stepPhotos[${index}]`, file)),
+    );
     return this.http.post<Recipe>('/api/recipes', body);
   }
 

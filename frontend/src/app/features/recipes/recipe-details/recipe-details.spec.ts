@@ -51,6 +51,7 @@ const RECIPE: Recipe = {
       text: 'Whisk the flour and the milk.',
       preparationType: { code: 'NO_HEAT', name: 'No-heat preparation', durationRequired: false },
       durationSeconds: null,
+      photos: ['/api/images/a.png', '/api/images/b.png'],
     },
     {
       position: 2,
@@ -58,6 +59,7 @@ const RECIPE: Recipe = {
       text: 'Fry until golden.',
       preparationType: { code: 'FRYING', name: 'Frying', durationRequired: true },
       durationSeconds: 900,
+      photos: [],
     },
   ],
   createdAt: '2026-12-17T10:00:00Z',
@@ -124,6 +126,20 @@ describe('RecipeDetails', () => {
     expect(steps[0].textContent).toContain('Whisk the flour and the milk.');
     expect(steps[1].textContent).toContain('Step 2');
     expect(steps[1].textContent?.replace(/\s+/g, ' ')).toContain('Frying · 15 min');
+  });
+
+  it('should show the photos with their step', async () => {
+    http.expectOne('/api/recipes/7').flush(RECIPE);
+    await fixture.whenStable();
+
+    const steps = Array.from(element.querySelectorAll('.steps li'));
+    const first = Array.from(steps[0].querySelectorAll('img'));
+    expect(first.map((img) => img.getAttribute('src'))).toEqual([
+      '/api/images/a.png',
+      '/api/images/b.png',
+    ]);
+    expect(first[0].alt).toBe('Photo 1 of step 1');
+    expect(steps[1].querySelector('img')).toBeNull();
   });
 
   it('should not show a preparation section for a recipe without steps', async () => {

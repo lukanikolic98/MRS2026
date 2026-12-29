@@ -1,6 +1,11 @@
 package com.whatscooking.controller;
 
 import java.net.URI;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -12,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 import com.whatscooking.dto.CreateRecipeRequest;
 import com.whatscooking.dto.RecipeResponse;
@@ -25,14 +31,28 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class RecipeController {
 
+	private static final Pattern STEP_PHOTOS = Pattern.compile("stepPhotos\\[(\\d{1,4})]");
+
 	private final RecipeService recipeService;
 
-	/** Publishes a recipe from its data (the "recipe" part, JSON) and its main photo (the "photo" part). */
+	/**
+	 * Publishes a recipe from its data (the "recipe" part, JSON), its main photo (the "photo" part)
+	 * and the photos of its steps. The photos of the first step are the parts named
+	 * "stepPhotos[0]", of the second "stepPhotos[1]", and so on. A name can be used many times.
+	 */
 	@PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<RecipeResponse> create(@AuthenticationPrincipal Long userId,
 			@Valid @RequestPart("recipe") CreateRecipeRequest recipe,
-			@RequestPart(value = "photo", required = false) MultipartFile photo) {
-		RecipeResponse created = recipeService.create(userId, recipe, photo);
+			@RequestPart(value = "photo", required = false) MultipartFile photo,
+			MultipartHttpServletRequest request) {
+		Map<Integer, List<MultipartFile>> stepPhotos = new TreeMap<>();
+		request.getMultiFileMap().forEach((name, files) -> {
+			Matcher matcher = STEP_PHOTOS.matcher(name);
+			if (matcher.matches()) {
+				stepPhotos.put(Integer.parseInt(matcher.group(1)), files);
+			}
+		});
+		RecipeResponse created = recipeService.create(userId, recipe, photo, stepPhotos);
 		return ResponseEntity.created(URI.create("/api/recipes/" + created.id())).body(created);
 	}
 

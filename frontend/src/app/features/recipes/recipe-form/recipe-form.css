@@ -182,3 +182,34 @@ h2 {
     grid-template-columns: 1fr;
   }
 }
+
+.step-photos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.thumb {
+  position: relative;
+  width: 96px;
+  height: 96px;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.thumb button {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+  background: var(--mat-sys-surface);
+  border-radius: 50%;
+}

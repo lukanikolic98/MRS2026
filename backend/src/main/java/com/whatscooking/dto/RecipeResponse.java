@@ -16,11 +16,12 @@ public record RecipeResponse(Long id, String title, String author, Item mealType
 
 	/** A step with its place in the preparation, starting at 1. */
 	public record StepView(int position, String title, String text,
-			CatalogResponse.PreparationTypeView preparationType, Long durationSeconds) {
+			CatalogResponse.PreparationTypeView preparationType, Long durationSeconds, List<String> photos) {
 
 		static StepView from(RecipeStep step) {
 			return new StepView(step.getPosition(), step.getTitle(), step.getText(),
-					CatalogResponse.PreparationTypeView.from(step.getPreparationType()), step.getDurationSeconds());
+					CatalogResponse.PreparationTypeView.from(step.getPreparationType()), step.getDurationSeconds(),
+					List.copyOf(step.getPhotos()));
 		}
 	}
 
