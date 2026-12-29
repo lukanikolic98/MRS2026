@@ -22,6 +22,14 @@ export interface CatalogIngredient extends CatalogItem {
   allergens: CatalogItem[];
 }
 
+/** A way to prepare a step of a recipe. */
+export interface PreparationType {
+  code: string;
+  name: string;
+  /** False for no-heat preparation and other. */
+  durationRequired: boolean;
+}
+
 /** Everything a recipe can be described with. */
 export interface Catalog {
   mealTypes: CatalogItem[];
@@ -31,6 +39,7 @@ export interface Catalog {
   allergens: CatalogItem[];
   units: CatalogUnit[];
   ingredients: CatalogIngredient[];
+  preparationTypes: PreparationType[];
 }
 
 @Injectable({ providedIn: 'root' })

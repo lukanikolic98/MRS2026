@@ -6,11 +6,20 @@ import com.whatscooking.model.Ingredient;
 import com.whatscooking.model.IngredientType;
 import com.whatscooking.model.CatalogItem;
 import com.whatscooking.model.MeasurementUnit;
+import com.whatscooking.model.PreparationType;
 
 /** Everything a recipe can be described with, for the pickers in the app. */
 public record CatalogResponse(List<Item> mealTypes, List<Item> dishTypes, List<Item> dietTypes,
 		List<Item> ingredientCategories, List<Item> allergens, List<Unit> units,
-		List<IngredientView> ingredients) {
+		List<IngredientView> ingredients, List<PreparationTypeView> preparationTypes) {
+
+	/** A way to prepare a step. The duration is required for the types that use heat. */
+	public record PreparationTypeView(String code, String name, boolean durationRequired) {
+
+		public static PreparationTypeView from(PreparationType type) {
+			return new PreparationTypeView(type.name(), type.label(), type.durationRequired());
+		}
+	}
 
 	public record Item(Long id, String name) {
 

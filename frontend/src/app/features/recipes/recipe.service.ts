@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { CatalogItem, CatalogUnit } from '../catalog/catalog.service';
+import { CatalogItem, CatalogUnit, PreparationType } from '../catalog/catalog.service';
 
 export interface NewRecipe {
   title: string;
@@ -13,6 +13,26 @@ export interface NewRecipe {
   /** The whole preparation in seconds. */
   totalTimeSeconds: number;
   ingredients: NewRecipeIngredient[];
+  /** In the order of the preparation. */
+  steps: NewRecipeStep[];
+}
+
+export interface NewRecipeStep {
+  title: string | null;
+  text: string;
+  /** The code of a preparation type. */
+  preparationType: string;
+  /** Null only for types that do not need one. */
+  durationSeconds: number | null;
+}
+
+export interface RecipeStep {
+  /** Starts at 1. */
+  position: number;
+  title: string | null;
+  text: string;
+  preparationType: PreparationType;
+  durationSeconds: number | null;
 }
 
 export interface NewRecipeIngredient {
@@ -46,6 +66,7 @@ export interface Recipe {
   ingredients: RecipeIngredient[];
   /** Worked out by the server from the ingredients. */
   allergens: CatalogItem[];
+  steps: RecipeStep[];
   createdAt: string;
 }
 

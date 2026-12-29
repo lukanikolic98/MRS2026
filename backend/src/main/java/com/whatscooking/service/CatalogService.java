@@ -10,6 +10,7 @@ import com.whatscooking.dto.CatalogResponse.IngredientView;
 import com.whatscooking.dto.CatalogResponse.Item;
 import com.whatscooking.dto.CatalogResponse.Unit;
 import com.whatscooking.model.CatalogItem;
+import com.whatscooking.model.PreparationType;
 import com.whatscooking.repository.AllergenRepository;
 import com.whatscooking.repository.DietTypeRepository;
 import com.whatscooking.repository.DishTypeRepository;
@@ -38,7 +39,8 @@ public class CatalogService {
 				items(dishTypes.findAllByOrderByNameAsc()), items(dietTypes.findAllByOrderByNameAsc()),
 				items(categories.findAllByOrderByNameAsc()), items(allergens.findAllByOrderByNameAsc()),
 				units.findAllByOrderByNameAsc().stream().map(Unit::from).toList(),
-				ingredients.findAllByOrderByNameAsc().stream().map(IngredientView::from).toList());
+				ingredients.findAllByOrderByNameAsc().stream().map(IngredientView::from).toList(),
+				java.util.Arrays.stream(PreparationType.values()).map(CatalogResponse.PreparationTypeView::from).toList());
 	}
 
 	private static List<Item> items(List<? extends CatalogItem> list) {

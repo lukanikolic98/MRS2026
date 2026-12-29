@@ -132,3 +132,53 @@ h2 {
   color: var(--mat-sys-error);
   margin: 0;
 }
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+}
+
+.step-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.step-header h3 {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+}
+
+.step-type {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.duration {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.add-step {
+  align-self: flex-start;
+}
+
+@media (max-width: 600px) {
+  .step-type {
+    grid-template-columns: 1fr;
+  }
+}

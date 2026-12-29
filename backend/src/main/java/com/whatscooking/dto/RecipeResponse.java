@@ -8,10 +8,21 @@ import java.util.List;
 import com.whatscooking.dto.CatalogResponse.Item;
 import com.whatscooking.model.Recipe;
 import com.whatscooking.model.RecipeIngredient;
+import com.whatscooking.model.RecipeStep;
 
 public record RecipeResponse(Long id, String title, String author, Item mealType, Item dishType,
 		List<Item> dietTypes, int servings, long totalTimeSeconds, String mainPhoto, String region,
-		List<IngredientLine> ingredients, List<Item> allergens, Instant createdAt) {
+		List<IngredientLine> ingredients, List<Item> allergens, List<StepView> steps, Instant createdAt) {
+
+	/** A step with its place in the preparation, starting at 1. */
+	public record StepView(int position, String title, String text,
+			CatalogResponse.PreparationTypeView preparationType, Long durationSeconds) {
+
+		static StepView from(RecipeStep step) {
+			return new StepView(step.getPosition(), step.getTitle(), step.getText(),
+					CatalogResponse.PreparationTypeView.from(step.getPreparationType()), step.getDurationSeconds());
+		}
+	}
 
 	/** Branded ingredients carry their display color. The quantity is null for "to taste". */
 	public record IngredientLine(Long ingredientId, String name, String displayColor, BigDecimal quantity,
@@ -42,6 +53,6 @@ public record RecipeResponse(Long id, String title, String author, Item mealType
 				recipe.getRegion() == null || recipe.getRegion().isBlank() ? null : recipe.getRegion(),
 				recipe.getIngredients().stream().map(IngredientLine::from).toList(),
 				recipe.allergens().stream().map(Item::from).sorted(Comparator.comparing(Item::name)).toList(),
-				recipe.getCreatedAt());
+				recipe.getSteps().stream().map(StepView::from).toList(), recipe.getCreatedAt());
 	}
 }

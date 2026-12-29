@@ -36,5 +36,8 @@ public record CreateRecipeRequest(
 		Long totalTimeSeconds,
 
 		/** Optional. Each ingredient can appear only once. */
-		List<@Valid RecipeIngredientRequest> ingredients) {
+		List<@Valid RecipeIngredientRequest> ingredients,
+
+		/** Optional. The order of the list is the order of the preparation. */
+		List<@Valid RecipeStepRequest> steps) {
 }

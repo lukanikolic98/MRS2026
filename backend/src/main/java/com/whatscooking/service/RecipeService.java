@@ -13,6 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.whatscooking.dto.CreateRecipeRequest;
 import com.whatscooking.dto.RecipeIngredientRequest;
 import com.whatscooking.dto.RecipeResponse;
+import com.whatscooking.dto.RecipeStepRequest;
 import com.whatscooking.exception.InvalidCredentialsException;
 import com.whatscooking.exception.InvalidImageException;
 import com.whatscooking.exception.InvalidInputException;
@@ -20,6 +21,7 @@ import com.whatscooking.model.DietType;
 import com.whatscooking.model.Ingredient;
 import com.whatscooking.model.Recipe;
 import com.whatscooking.model.RecipeIngredient;
+import com.whatscooking.model.RecipeStep;
 import com.whatscooking.model.User;
 import com.whatscooking.repository.DietTypeRepository;
 import com.whatscooking.repository.DishTypeRepository;
@@ -34,6 +36,8 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class RecipeService {
+	private static final long MAX_TOTAL_SECONDS = 2_592_000;
+
 
 	private final RecipeRepository recipes;
 	private final UserRepository users;
@@ -63,6 +67,16 @@ public class RecipeService {
 		recipe.setTotalTimeSeconds(request.totalTimeSeconds());
 		recipe.setRegion(author.getRegion() == null || author.getRegion().isBlank() ? null : author.getRegion().strip());
 		addIngredients(recipe, request.ingredients());
+		addSteps(recipe, request.steps());
+		// Once the steps have times, the total time is their sum and the sent value is ignored.
+		long stepsTotal = recipe.getSteps().stream().map(RecipeStep::getDurationSeconds)
+				.filter(java.util.Objects::nonNull).mapToLong(Long::longValue).sum();
+		if (stepsTotal > MAX_TOTAL_SECONDS) {
+			throw new InvalidInputException("totalTimeSeconds", "The steps add up to more than 30 days");
+		}
+		if (stepsTotal > 0) {
+			recipe.setTotalTimeSeconds(stepsTotal);
+		}
 		if (photo == null || photo.isEmpty()) {
 			throw new InvalidInputException("photo", "Choose a photo");
 		}
@@ -109,6 +123,23 @@ public class RecipeService {
 			entry.setUnit(units.findById(line.unitId())
 					.orElseThrow(() -> new InvalidInputException(at + "unitId", "Choose a unit")));
 			recipe.getIngredients().add(entry);
+		}
+	}
+
+	private void addSteps(Recipe recipe, List<RecipeStepRequest> steps) {
+		for (int i = 0; i < (steps == null ? 0 : steps.size()); i++) {
+			RecipeStepRequest request = steps.get(i);
+			if (request.durationSeconds() == null && request.preparationType().durationRequired()) {
+				throw new InvalidInputException("steps[" + i + "].durationSeconds", "Enter a duration");
+			}
+			RecipeStep step = new RecipeStep();
+			step.setRecipe(recipe);
+			step.setPosition(i + 1);
+			step.setTitle(request.title() == null || request.title().isBlank() ? null : request.title().strip());
+			step.setText(request.text().strip());
+			step.setPreparationType(request.preparationType());
+			step.setDurationSeconds(request.durationSeconds());
+			recipe.getSteps().add(step);
 		}
 	}
 
