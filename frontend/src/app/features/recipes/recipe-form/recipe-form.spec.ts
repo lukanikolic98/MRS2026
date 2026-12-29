@@ -192,6 +192,22 @@ describe('RecipeForm', () => {
     expect(element.querySelector('.line .name')?.textContent).toBe('Salt');
   });
 
+  it('should show the allergens of the chosen ingredients and update them', async () => {
+    await add(FLOUR);
+    expect(element.querySelector('.allergens')?.textContent).toContain('Allergens: Gluten');
+
+    await add(SALT);
+    expect(element.querySelector('.allergens')?.textContent).toContain('Allergens: Gluten');
+
+    fixture.componentInstance['removeIngredient'](0);
+    await fixture.whenStable();
+    expect(element.querySelector('.allergens')?.textContent).toContain('No known allergens');
+
+    fixture.componentInstance['removeIngredient'](0);
+    await fixture.whenStable();
+    expect(element.querySelector('.allergens')).toBeNull();
+  });
+
   it('should not publish an ingredient without a quantity unless it allows that', async () => {
     await fillValid();
     await add(FLOUR);

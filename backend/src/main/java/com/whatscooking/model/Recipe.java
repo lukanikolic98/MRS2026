@@ -4,6 +4,7 @@ import java.time.Instant;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -78,4 +79,13 @@ public class Recipe {
 
 	@Column(nullable = false)
 	private Instant createdAt = Instant.now();
+
+	/**
+	 * The allergens of the recipe, worked out from its ingredients every time they are asked for, so
+	 * they always match the current ingredients. An ingredient with several allergens adds all of them.
+	 */
+	public Set<Allergen> allergens() {
+		return ingredients.stream().flatMap(line -> line.getIngredient().getAllergens().stream())
+				.collect(Collectors.toCollection(LinkedHashSet::new));
+	}
 }

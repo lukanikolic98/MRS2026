@@ -44,6 +44,8 @@ export interface Recipe {
   /** The author's region when the recipe was published. Null when they had none. */
   region: string | null;
   ingredients: RecipeIngredient[];
+  /** Worked out by the server from the ingredients. */
+  allergens: CatalogItem[];
   createdAt: string;
 }
 

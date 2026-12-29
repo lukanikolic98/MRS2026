@@ -136,6 +136,16 @@ export class RecipeForm implements OnInit, OnDestroy {
       .slice(0, 30);
   });
 
+  /** The allergens of the ingredients added so far. The server works out the same list. */
+  protected readonly allergens = computed(() => {
+    this.formEvents();
+    const byId = new Map<number, string>();
+    for (const row of this.form.controls.ingredients.controls) {
+      row.controls.ingredient.value.allergens.forEach((a) => byId.set(a.id, a.name));
+    }
+    return [...byId.values()].sort((a, b) => a.localeCompare(b));
+  });
+
   protected readonly ingredientRows = computed(() => {
     this.formEvents();
     return this.form.controls.ingredients.controls.map((row) => {

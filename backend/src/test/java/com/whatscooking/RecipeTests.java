@@ -212,6 +212,41 @@ class RecipeTests {
 	}
 
 	@Test
+	void allergensComeFromTheIngredientsOnPublishingAndWhenOpened() throws Exception {
+		String lines = "[%s,%s,%s,%s]".formatted(line("Milk", "250", "Milliliter"),
+				line("Wheat flour", "500", "Gram"), line("Mayonnaise", "50", "Gram"), line("Butter", "20", "Gram"));
+
+		String location = publish(withIngredients(lines), PNG).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.allergens.length()").value(4))
+				.andExpect(jsonPath("$.allergens[*].name")
+						.value(org.hamcrest.Matchers.contains("Eggs", "Gluten", "Milk", "Mustard")))
+				.andReturn().getResponse().getHeader("Location");
+
+		// Mayonnaise brings two allergens, and Milk and Butter bring Milk only once.
+		mvc.perform(get(location).cookie(access)).andExpect(jsonPath("$.allergens.length()").value(4));
+	}
+
+	@Test
+	void aRecipeWithoutAllergenIngredientsHasNone() throws Exception {
+		publish(withIngredients("[" + line("Rice", "200", "Gram") + "]"), PNG).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.allergens").isEmpty());
+		publish(validJson(), PNG).andExpect(status().isCreated()).andExpect(jsonPath("$.allergens").isEmpty());
+	}
+
+	@Test
+	void allergensFollowTheIngredientsWhenTheyChange() throws Exception {
+		publish(withIngredients("[" + line("Milk", "1", "Liter") + "," + line("Wheat flour", "1", "Gram") + "]"), PNG)
+				.andExpect(status().isCreated());
+		var recipe = recipes.findAll().get(0);
+		assertThat(recipeAllergens(recipe.getId())).containsExactly("Gluten", "Milk");
+
+		// Removing the milk line, as the edit story will, changes the allergens at once.
+		removeLine(recipe.getId(), "Milk");
+
+		assertThat(recipeAllergens(recipe.getId())).containsExactly("Gluten");
+	}
+
+	@Test
 	void showsABrandedIngredientsColor() throws Exception {
 		publish(withIngredients("[" + line("Nutella", "100", "Gram") + "]"), PNG).andExpect(status().isCreated())
 				.andExpect(jsonPath("$.ingredients[0].displayColor").value("#8B3A1A"));
@@ -265,6 +300,21 @@ class RecipeTests {
 						dishTypes.findByNameIgnoreCase("Pancakes").orElseThrow().getId(),
 						dietTypes.findByNameIgnoreCase("Vegetarian").orElseThrow().getId(),
 						dietTypes.findByNameIgnoreCase("Non-lenten").orElseThrow().getId());
+	}
+
+	@Autowired
+	private org.springframework.transaction.support.TransactionTemplate transaction;
+
+	private java.util.List<String> recipeAllergens(Long id) {
+		return transaction.execute(status -> recipes.findWithDetailsById(id).orElseThrow().allergens().stream()
+				.map(a -> a.getName()).sorted().toList());
+	}
+
+	private void removeLine(Long id, String ingredient) {
+		transaction.executeWithoutResult(status -> {
+			var recipe = recipes.findWithDetailsById(id).orElseThrow();
+			recipe.getIngredients().removeIf(line -> line.getIngredient().getName().equals(ingredient));
+		});
 	}
 
 	private String withIngredients(String lines) {
