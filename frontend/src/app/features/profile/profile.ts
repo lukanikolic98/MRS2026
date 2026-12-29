@@ -43,6 +43,15 @@ export class Profile implements OnInit {
     this.load();
   }
 
+  /** A recipe was deleted from the list, so the card shows one recipe less. */
+  protected recipeDeleted(): void {
+    this.profile.update((current) =>
+      current
+        ? { ...current, publishedRecipes: Math.max(0, current.publishedRecipes - 1) }
+        : current,
+    );
+  }
+
   protected load(): void {
     this.failed.set(false);
     this.profiles.myProfile().subscribe({

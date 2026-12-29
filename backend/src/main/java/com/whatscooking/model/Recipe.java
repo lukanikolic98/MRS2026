@@ -82,6 +82,12 @@ public class Recipe {
 	@OrderBy("id")
 	private Set<RecipeIngredient> ingredients = new LinkedHashSet<>();
 
+	/**
+	 * Set when the author deletes the recipe. The recipe and its photos are kept, so that recipes made
+	 * from it can keep their link, but it is no longer shown anywhere.
+	 */
+	private Instant deletedAt;
+
 	/** Optional. The story behind the recipe. Null when there is none. */
 	@Column(length = 5000)
 	private String story;

@@ -118,6 +118,11 @@ export class RecipeService {
     return this.http.get<RecipeSummary[]>(`/api/profile/${encodeURIComponent(username)}/recipes`);
   }
 
+  /** Deletes one of my recipes. */
+  delete(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/recipes/${id}`);
+  }
+
   recipe(id: number | string): Observable<Recipe> {
     return this.http.get<Recipe>(`/api/recipes/${id}`);
   }

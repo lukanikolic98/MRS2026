@@ -8,6 +8,9 @@
 </div>
 @if (recipes(); as list) {
   @if (list.length) {
+    @if (deleteError()) {
+      <p class="failure" role="alert">{{ deleteError() }}</p>
+    }
     <ul class="recipes">
       @for (recipe of list; track recipe.id) {
         <li>
@@ -26,7 +29,7 @@
             </span>
           </a>
           @if (own()) {
-            <!-- Editing and deleting come with their own stories. Until then the buttons only show where they will be. -->
+            <!-- Editing comes with its own story. Until then its button only shows where it will be. -->
             <div class="actions">
               <button
                 matIconButton
@@ -41,10 +44,9 @@
               <button
                 matIconButton
                 type="button"
-                disabled
-                disabledInteractive
-                matTooltip="Coming soon"
+                [disabled]="deleting() !== null"
                 [attr.aria-label]="'Delete ' + recipe.title"
+                (click)="confirmDelete(recipe)"
               >
                 <mat-icon aria-hidden="true">delete</mat-icon>
               </button>
