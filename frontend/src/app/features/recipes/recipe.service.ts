@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { CatalogItem } from '../catalog/catalog.service';
+import { CatalogItem, CatalogUnit } from '../catalog/catalog.service';
 
 export interface NewRecipe {
   title: string;
@@ -12,6 +12,23 @@ export interface NewRecipe {
   servings: number;
   /** The whole preparation in seconds. */
   totalTimeSeconds: number;
+  ingredients: NewRecipeIngredient[];
+}
+
+export interface NewRecipeIngredient {
+  ingredientId: number;
+  /** Null only for ingredients that allow it, like salt to taste. */
+  quantity: number | null;
+  unitId: number;
+}
+
+export interface RecipeIngredient {
+  ingredientId: number;
+  name: string;
+  /** The text color of a branded ingredient. */
+  displayColor: string | null;
+  quantity: number | null;
+  unit: CatalogUnit;
 }
 
 export interface Recipe {
@@ -26,6 +43,7 @@ export interface Recipe {
   mainPhoto: string;
   /** The author's region when the recipe was published. Null when they had none. */
   region: string | null;
+  ingredients: RecipeIngredient[];
   createdAt: string;
 }
 

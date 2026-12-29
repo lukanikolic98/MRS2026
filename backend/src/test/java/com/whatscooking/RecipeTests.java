@@ -72,6 +72,12 @@ class RecipeTests {
 	private DietTypeRepository dietTypes;
 
 	@Autowired
+	private com.whatscooking.repository.IngredientRepository ingredients;
+
+	@Autowired
+	private com.whatscooking.repository.MeasurementUnitRepository units;
+
+	@Autowired
 	private PasswordEncoder passwordEncoder;
 
 	@Autowired
@@ -186,6 +192,60 @@ class RecipeTests {
 	}
 
 	@Test
+	void savesIngredientsWithQuantitiesUnitsAndSaltToTaste() throws Exception {
+		String lines = "[%s,%s,%s]".formatted(line("Wheat flour", "500", "Gram"), line("Milk", "250", "Milliliter"),
+				line("Salt", null, "Pinch"));
+
+		String location = publish(withIngredients(lines), PNG).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.ingredients.length()").value(3))
+				.andExpect(jsonPath("$.ingredients[0].name").value("Wheat flour"))
+				.andExpect(jsonPath("$.ingredients[0].quantity").value(500))
+				.andExpect(jsonPath("$.ingredients[0].unit.symbol").value("g"))
+				.andExpect(jsonPath("$.ingredients[2].name").value("Salt"))
+				.andExpect(jsonPath("$.ingredients[2].quantity").isEmpty())
+				.andReturn().getResponse().getHeader("Location");
+
+		mvc.perform(get(location).cookie(access)).andExpect(jsonPath("$.ingredients.length()").value(3))
+				.andExpect(jsonPath("$.ingredients[1].name").value("Milk"))
+				.andExpect(jsonPath("$.ingredients[1].quantity").value(250));
+		mvc.perform(get(location).cookie(access)).andExpect(content().string(org.hamcrest.Matchers.containsString("\"quantity\":500,")));
+	}
+
+	@Test
+	void showsABrandedIngredientsColor() throws Exception {
+		publish(withIngredients("[" + line("Nutella", "100", "Gram") + "]"), PNG).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.ingredients[0].displayColor").value("#8B3A1A"));
+	}
+
+	@Test
+	void onlyIngredientsThatAllowItCanBeLeftWithoutAQuantity() throws Exception {
+		publish(withIngredients("[" + line("Wheat flour", null, "Gram") + "]"), PNG)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['ingredients[0].quantity']").value("Enter a quantity"));
+		publish(withIngredients("[" + line("Salt", null, "Pinch") + "," + line("Egg", null, "Piece") + "]"), PNG)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['ingredients[1].quantity']").exists());
+		assertThat(recipes.count()).isZero();
+	}
+
+	@Test
+	void refusesBadQuantitiesDuplicatesAndUnknownChoices() throws Exception {
+		publish(withIngredients("[" + line("Wheat flour", "0", "Gram") + "]"), PNG).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['ingredients[0].quantity']").exists());
+		publish(withIngredients("[" + line("Wheat flour", "-5", "Gram") + "]"), PNG)
+				.andExpect(status().isBadRequest());
+		publish(withIngredients("[" + line("Wheat flour", "1.2345", "Gram") + "]"), PNG)
+				.andExpect(status().isBadRequest());
+		publish(withIngredients("[" + line("Milk", "1", "Liter") + "," + line("Milk", "2", "Liter") + "]"), PNG)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['ingredients[1].ingredientId']").value("Milk is already added"));
+		publish(withIngredients("[{\"ingredientId\":999999,\"quantity\":1,\"unitId\":1}]"), PNG)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['ingredients[0].ingredientId']").exists());
+		assertThat(recipes.count()).isZero();
+	}
+
+	@Test
 	void needsALoginAndTheCsrfToken() throws Exception {
 		mvc.perform(multipart("/api/recipes").file(recipePart(validJson())).file(photoPart(PNG)).with(csrf()))
 				.andExpect(status().isUnauthorized());
@@ -205,6 +265,16 @@ class RecipeTests {
 						dishTypes.findByNameIgnoreCase("Pancakes").orElseThrow().getId(),
 						dietTypes.findByNameIgnoreCase("Vegetarian").orElseThrow().getId(),
 						dietTypes.findByNameIgnoreCase("Non-lenten").orElseThrow().getId());
+	}
+
+	private String withIngredients(String lines) {
+		return validJson().replaceFirst("}$", ",\"ingredients\":" + lines + "}");
+	}
+
+	private String line(String ingredient, String quantity, String unit) {
+		return "{\"ingredientId\":%d,\"quantity\":%s,\"unitId\":%d}".formatted(
+				ingredients.findByNameIgnoreCase(ingredient).orElseThrow().getId(), quantity,
+				units.findByNameIgnoreCase(unit).orElseThrow().getId());
 	}
 
 	private ResultActions publish(String json, byte[] photo) throws Exception {

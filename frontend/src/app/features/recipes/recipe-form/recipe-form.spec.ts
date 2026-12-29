@@ -3,8 +3,29 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { Catalog } from '../../catalog/catalog.service';
+import { Catalog, CatalogIngredient } from '../../catalog/catalog.service';
 import { RecipeForm } from './recipe-form';
+
+const GRAM = { id: 1, name: 'Gram', symbol: 'g' };
+const PINCH = { id: 2, name: 'Pinch', symbol: 'pinch' };
+const FLOUR: CatalogIngredient = {
+  id: 10,
+  name: 'Wheat flour',
+  category: { id: 1, name: 'Grains' },
+  unit: GRAM,
+  type: 'GENERIC',
+  displayColor: null,
+  quantityOptional: false,
+  allergens: [{ id: 1, name: 'Gluten' }],
+};
+const SALT: CatalogIngredient = {
+  ...FLOUR,
+  id: 11,
+  name: 'Salt',
+  unit: PINCH,
+  quantityOptional: true,
+  allergens: [],
+};
 
 const CATALOG: Catalog = {
   mealTypes: [{ id: 1, name: 'Breakfast' }],
@@ -15,8 +36,8 @@ const CATALOG: Catalog = {
   ],
   ingredientCategories: [],
   allergens: [],
-  units: [],
-  ingredients: [],
+  units: [GRAM, PINCH],
+  ingredients: [FLOUR, SALT],
 };
 
 describe('RecipeForm', () => {
@@ -65,7 +86,7 @@ describe('RecipeForm', () => {
   }
 
   async function fillValid() {
-    form().setValue({
+    form().patchValue({
       title: ' Pancakes ',
       mealTypeId: 1,
       dishTypeId: 2,
@@ -130,11 +151,97 @@ describe('RecipeForm', () => {
       dietTypeIds: [3, 4],
       servings: 4,
       totalTimeSeconds: 1800,
+      ingredients: [],
     });
     request.flush({ id: 9 });
     await fixture.whenStable();
 
     expect(navigate).toHaveBeenCalledWith(['/recipes', 9]);
+  });
+
+  function add(ingredient: CatalogIngredient) {
+    fixture.componentInstance['addIngredient']({ option: { value: ingredient } } as never);
+    return fixture.whenStable();
+  }
+
+  const quantityInputs = () =>
+    Array.from(element.querySelectorAll<HTMLInputElement>('input[formcontrolname="quantity"]'));
+
+  it('should list only the ingredients that match what was typed', async () => {
+    fixture.componentInstance['search'].setValue('sal');
+    await fixture.whenStable();
+    expect(fixture.componentInstance['matches']().map((i) => i.name)).toEqual(['Salt']);
+
+    await add(SALT);
+    fixture.componentInstance['search'].setValue('');
+    await fixture.whenStable();
+    expect(fixture.componentInstance['matches']().map((i) => i.name)).toEqual(['Wheat flour']);
+  });
+
+  it('should add an ingredient with its own unit and let it be removed', async () => {
+    await add(FLOUR);
+    await add(SALT);
+
+    expect(element.querySelectorAll('.line').length).toBe(2);
+    expect(element.querySelector('.line .name')?.textContent).toBe('Wheat flour');
+    expect(element.textContent).toContain('Optional');
+
+    (element.querySelector('button[aria-label="Remove Wheat flour"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(element.querySelectorAll('.line').length).toBe(1);
+    expect(element.querySelector('.line .name')?.textContent).toBe('Salt');
+  });
+
+  it('should not publish an ingredient without a quantity unless it allows that', async () => {
+    await fillValid();
+    await add(FLOUR);
+    await submit();
+
+    http.expectNone('/api/recipes');
+    expect(element.textContent).toContain('Enter a quantity');
+
+    fixture.componentInstance['removeIngredient'](0);
+    await add(SALT);
+    await submit();
+    http.expectOne('/api/recipes');
+  });
+
+  it('should send the ingredients with quantities, units and salt to taste', async () => {
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    await fillValid();
+    await add(FLOUR);
+    await add(SALT);
+    quantityInputs()[0].value = '500';
+    quantityInputs()[0].dispatchEvent(new Event('input'));
+    await submit();
+
+    const request = http.expectOne('/api/recipes');
+    const sent = JSON.parse(
+      await ((request.request.body as FormData).get('recipe') as Blob).text(),
+    );
+    expect(sent.ingredients).toEqual([
+      { ingredientId: 10, quantity: 500, unitId: 1 },
+      { ingredientId: 11, quantity: null, unitId: 2 },
+    ]);
+    request.flush({ id: 9 });
+  });
+
+  it('should show a server error under the ingredient it belongs to', async () => {
+    await fillValid();
+    await add(FLOUR);
+    quantityInputs()[0].value = '5';
+    quantityInputs()[0].dispatchEvent(new Event('input'));
+    await submit();
+
+    http
+      .expectOne('/api/recipes')
+      .flush(
+        { errors: { 'ingredients[0].quantity': 'Use at most 3 decimals' } },
+        { status: 400, statusText: 'Bad' },
+      );
+    await fixture.whenStable();
+
+    expect(element.querySelector('.line mat-error')?.textContent).toContain('at most 3 decimals');
   });
 
   it('should show a server error under its field', async () => {

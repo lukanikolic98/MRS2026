@@ -2,6 +2,7 @@ package com.whatscooking.dto;
 
 import java.util.List;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -32,5 +33,8 @@ public record CreateRecipeRequest(
 		@NotNull(message = "Enter the total time")
 		@Min(value = 60, message = "The total time must be at least 1 minute")
 		@Max(value = 2_592_000, message = "The total time can be at most 30 days")
-		Long totalTimeSeconds) {
+		Long totalTimeSeconds,
+
+		/** Optional. Each ingredient can appear only once. */
+		List<@Valid RecipeIngredientRequest> ingredients) {
 }

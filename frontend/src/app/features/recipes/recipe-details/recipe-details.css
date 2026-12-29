@@ -54,6 +54,29 @@ dd {
   margin: 4px 0 0 32px;
 }
 
+h2 {
+  font: var(--mat-sys-title-large);
+  margin: 24px 0 8px;
+}
+
+.ingredients {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ingredients li {
+  display: flex;
+  gap: 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.amount {
+  min-width: 96px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
 .failure {
   color: var(--mat-sys-error);
 }

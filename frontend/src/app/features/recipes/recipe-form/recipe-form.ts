@@ -9,7 +9,18 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormArray,
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
+import {
+  MatAutocompleteModule,
+  MatAutocompleteSelectedEvent,
+} from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -20,12 +31,26 @@ import { MatSelectModule } from '@angular/material/select';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
-import { Catalog, CatalogService } from '../../catalog/catalog.service';
+import { Catalog, CatalogIngredient, CatalogService } from '../../catalog/catalog.service';
 import { ProfileService } from '../../profile/profile.service';
 import { RecipeService } from '../recipe.service';
 
 const PHOTO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+
+type IngredientRow = FormGroup<{
+  ingredient: FormControl<CatalogIngredient>;
+  quantity: FormControl<number | null>;
+  unitId: FormControl<number | null>;
+}>;
+
+const QUANTITY_MESSAGES: Record<string, string> = {
+  required: 'Enter a quantity',
+  min: 'The quantity must be more than 0',
+  max: 'The quantity can be at most 100000',
+};
+
+const UNIT_MESSAGES: Record<string, string> = { required: 'Choose a unit' };
 
 type Field = 'title' | 'mealTypeId' | 'dishTypeId' | 'dietTypeIds' | 'servings';
 
@@ -45,6 +70,7 @@ const MESSAGES: Record<Field, Record<string, string>> = {
   selector: 'app-recipe-form',
   imports: [
     ReactiveFormsModule,
+    MatAutocompleteModule,
     MatButtonModule,
     MatCardModule,
     MatFormFieldModule,
@@ -76,7 +102,12 @@ export class RecipeForm implements OnInit, OnDestroy {
     ]),
     hours: this.formBuilder.control<number | null>(0, [Validators.min(0), Validators.max(99)]),
     minutes: this.formBuilder.control<number | null>(0, [Validators.min(0), Validators.max(59)]),
+    ingredients: new FormArray<IngredientRow>([]),
   });
+
+  /** The box that finds ingredients by name. It is not part of the recipe. */
+  protected readonly search = new FormControl('', { nonNullable: true });
+  private readonly searchText = toSignal(this.search.valueChanges, { initialValue: '' });
 
   protected readonly catalog = signal<Catalog | null>(null);
   protected readonly loadFailed = signal(false);
@@ -92,6 +123,32 @@ export class RecipeForm implements OnInit, OnDestroy {
   protected readonly accept = PHOTO_TYPES.join(',');
 
   private readonly formEvents = toSignal(this.form.events);
+
+  /** Ingredients that match what was typed and are not in the recipe yet. */
+  protected readonly matches = computed(() => {
+    this.formEvents();
+    const text = (this.searchText() ?? '').trim().toLowerCase();
+    const added = new Set(
+      this.form.controls.ingredients.controls.map((row) => row.controls.ingredient.value.id),
+    );
+    return (this.catalog()?.ingredients ?? [])
+      .filter((i) => !added.has(i.id) && i.name.toLowerCase().includes(text))
+      .slice(0, 30);
+  });
+
+  protected readonly ingredientRows = computed(() => {
+    this.formEvents();
+    return this.form.controls.ingredients.controls.map((row) => {
+      const { ingredient, quantity, unitId } = row.controls;
+      return {
+        row,
+        ingredient: ingredient.value,
+        quantityError: this.ingredientError(quantity.errors, QUANTITY_MESSAGES, quantity.touched),
+        unitError: this.ingredientError(unitId.errors, UNIT_MESSAGES, unitId.touched),
+        ingredientError: ingredient.errors?.['server'] ?? '',
+      };
+    });
+  });
 
   protected readonly errors = computed(() => {
     this.formEvents();
@@ -152,6 +209,26 @@ export class RecipeForm implements OnInit, OnDestroy {
     });
   }
 
+  protected addIngredient(event: MatAutocompleteSelectedEvent): void {
+    const ingredient = event.option.value as CatalogIngredient;
+    this.form.controls.ingredients.push(
+      this.formBuilder.group({
+        ingredient: this.formBuilder.control(ingredient),
+        quantity: this.formBuilder.control<number | null>(null, [
+          ...(ingredient.quantityOptional ? [] : [Validators.required]),
+          Validators.min(0.001),
+          Validators.max(100000),
+        ]),
+        unitId: this.formBuilder.control<number | null>(ingredient.unit.id, Validators.required),
+      }),
+    );
+    this.search.setValue('');
+  }
+
+  protected removeIngredient(index: number): void {
+    this.form.controls.ingredients.removeAt(index);
+  }
+
   protected choosePhoto(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -203,6 +280,11 @@ export class RecipeForm implements OnInit, OnDestroy {
           dietTypeIds: value.dietTypeIds,
           servings: value.servings!,
           totalTimeSeconds: total,
+          ingredients: value.ingredients.map((row) => ({
+            ingredientId: row.ingredient.id,
+            quantity: row.quantity,
+            unitId: row.unitId!,
+          })),
         },
         photo,
       )
@@ -224,6 +306,17 @@ export class RecipeForm implements OnInit, OnDestroy {
         shown = true;
       }
     }
+    this.form.controls.ingredients.controls.forEach((row, index) => {
+      for (const name of ['ingredientId', 'quantity', 'unitId'] as const) {
+        const message = messages[`ingredients[${index}].${name}`];
+        if (message) {
+          const control = name === 'ingredientId' ? row.controls.ingredient : row.controls[name];
+          control.setErrors({ server: message });
+          control.markAsTouched();
+          shown = true;
+        }
+      }
+    });
     const photo = messages['photo'] ?? messages['image'];
     if (photo) {
       this.photoError.set(photo);
@@ -236,6 +329,17 @@ export class RecipeForm implements OnInit, OnDestroy {
     if (!shown) {
       this.failure.set(messages['form'] ?? "We couldn't publish the recipe. Please try again.");
     }
+  }
+
+  private ingredientError(
+    errors: Record<string, unknown> | null,
+    messages: Record<string, string>,
+    touched: boolean,
+  ): string {
+    if (!errors || !touched) {
+      return '';
+    }
+    return (errors['server'] as string) ?? messages[Object.keys(errors)[0]] ?? '';
   }
 
   private dropPreview(): void {
