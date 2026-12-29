@@ -93,6 +93,8 @@ export interface Recipe {
   /** Additional photos, in the order they were added. */
   photos: string[];
   createdAt: string;
+  /** Whether I marked the recipe as a favorite. */
+  favorite: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -156,6 +158,15 @@ export class RecipeService {
   /** Deletes one of my recipes. */
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`/api/recipes/${id}`);
+  }
+
+  /** Marks a recipe as one of my favorites. Doing it again changes nothing. */
+  markFavorite(id: number): Observable<void> {
+    return this.http.put<void>(`/api/recipes/${id}/favorite`, null);
+  }
+
+  unmarkFavorite(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/recipes/${id}/favorite`);
   }
 
   recipe(id: number | string): Observable<Recipe> {

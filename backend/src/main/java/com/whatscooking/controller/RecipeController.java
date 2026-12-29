@@ -90,7 +90,22 @@ public class RecipeController {
 	}
 
 	@GetMapping("/{id}")
-	public ResponseEntity<RecipeResponse> recipe(@PathVariable Long id) {
-		return recipeService.find(id).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
+	public ResponseEntity<RecipeResponse> recipe(@AuthenticationPrincipal Long userId, @PathVariable Long id) {
+		return recipeService.find(userId, id).map(ResponseEntity::ok)
+				.orElseGet(() -> ResponseEntity.notFound().build());
+	}
+
+	/** Marks the recipe as one of my favorites. Doing it again changes nothing. */
+	@PutMapping("/{id}/favorite")
+	public ResponseEntity<Void> markFavorite(@AuthenticationPrincipal Long userId, @PathVariable Long id) {
+		return recipeService.markFavorite(userId, id) ? ResponseEntity.noContent().build()
+				: ResponseEntity.notFound().build();
+	}
+
+	/** Removes the recipe from my favorites. */
+	@DeleteMapping("/{id}/favorite")
+	public ResponseEntity<Void> unmarkFavorite(@AuthenticationPrincipal Long userId, @PathVariable Long id) {
+		recipeService.unmarkFavorite(userId, id);
+		return ResponseEntity.noContent().build();
 	}
 }

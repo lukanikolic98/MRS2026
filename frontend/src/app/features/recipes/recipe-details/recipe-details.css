@@ -6,7 +6,21 @@
 
 h1 {
   font: var(--mat-sys-headline-medium);
+  margin: 0;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 16px 0 4px;
+}
+
+/* The heart turns red on a tinted circle once the recipe is a favorite. */
+.favorite.on {
+  color: var(--mat-sys-error);
+  background: var(--mat-sys-error-container);
 }
 
 .photo {
