@@ -38,6 +38,11 @@ const CATALOG: Catalog = {
   allergens: [],
   units: [GRAM, PINCH],
   ingredients: [FLOUR, SALT],
+  preparationTypes: [
+    { code: 'BAKING', name: 'Baking', durationRequired: true },
+    { code: 'NO_HEAT', name: 'No-heat preparation', durationRequired: false },
+    { code: 'OTHER', name: 'Other', durationRequired: false },
+  ],
 };
 
 describe('RecipeForm', () => {
@@ -152,11 +157,183 @@ describe('RecipeForm', () => {
       servings: 4,
       totalTimeSeconds: 1800,
       ingredients: [],
+      steps: [],
     });
     request.flush({ id: 9 });
     await fixture.whenStable();
 
     expect(navigate).toHaveBeenCalledWith(['/recipes', 9]);
+  });
+
+  function addStep(text: string, type: string | null, hours = 0, minutes = 0, title = '') {
+    const component = fixture.componentInstance;
+    component['addStep']();
+    const steps = form().controls.steps;
+    steps.at(steps.length - 1).setValue({ title, text, preparationType: type, hours, minutes });
+    return fixture.whenStable();
+  }
+
+  const stepTexts = () => form().controls.steps.controls.map((row) => row.controls.text.value);
+
+  it('should add, reorder and remove steps', async () => {
+    await addStep('Mix', 'NO_HEAT');
+    await addStep('Rest', 'NO_HEAT');
+    await addStep('Bake', 'BAKING', 0, 25);
+    expect(element.querySelectorAll('.step').length).toBe(3);
+    expect(element.textContent).toContain('Step 3');
+
+    fixture.componentInstance['moveStep'](2, -1);
+    fixture.componentInstance['moveStep'](0, -1);
+    await fixture.whenStable();
+    expect(stepTexts()).toEqual(['Mix', 'Bake', 'Rest']);
+
+    fixture.componentInstance['moveStep'](2, 1);
+    await fixture.whenStable();
+    expect(stepTexts()).toEqual(['Mix', 'Bake', 'Rest']);
+
+    const down = element.querySelector<HTMLButtonElement>('button[aria-label="Move step 1 down"]')!;
+    down.click();
+    await fixture.whenStable();
+    expect(stepTexts()).toEqual(['Bake', 'Mix', 'Rest']);
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Remove step 2"]')!.click();
+    await fixture.whenStable();
+    expect(stepTexts()).toEqual(['Bake', 'Rest']);
+  });
+
+  it('should keep what was typed in a step when the steps are reordered', async () => {
+    await addStep('Mix', 'NO_HEAT', 0, 0, 'Dough');
+    await addStep('Bake', 'BAKING', 1, 5);
+
+    fixture.componentInstance['moveStep'](1, -1);
+    await fixture.whenStable();
+
+    const first = form().controls.steps.at(0).getRawValue();
+    expect(first).toEqual({
+      title: '',
+      text: 'Bake',
+      preparationType: 'BAKING',
+      hours: 1,
+      minutes: 5,
+    });
+    const inputs = element.querySelectorAll<HTMLTextAreaElement>('.step textarea');
+    expect(inputs[0].value).toBe('Bake');
+    expect(inputs[1].value).toBe('Mix');
+  });
+
+  it('should add up the step times and not let the total time be changed', async () => {
+    form().patchValue({ hours: 0, minutes: 20 });
+    await addStep('Mix', 'NO_HEAT');
+    expect(form().controls.minutes.enabled).toBe(true);
+
+    await addStep('Rest', 'OTHER', 1, 10);
+    await addStep('Bake', 'BAKING', 0, 35);
+
+    expect(form().controls.hours.value).toBe(1);
+    expect(form().controls.minutes.value).toBe(45);
+    expect(form().controls.hours.disabled).toBe(true);
+    expect(form().controls.minutes.disabled).toBe(true);
+    expect(element.textContent).toContain('Added up from the steps');
+    expect(
+      element.querySelector<HTMLInputElement>('input[formcontrolname="minutes"]')?.disabled,
+    ).toBe(true);
+  });
+
+  it('should give the typed time back when the step times are removed', async () => {
+    form().patchValue({ hours: 0, minutes: 20 });
+    await addStep('Bake', 'BAKING', 0, 35);
+    expect(form().controls.minutes.value).toBe(35);
+
+    form().controls.steps.at(0).patchValue({ minutes: 0, preparationType: 'NO_HEAT' });
+    await fixture.whenStable();
+
+    expect(form().controls.minutes.enabled).toBe(true);
+    expect(form().controls.hours.value).toBe(0);
+    expect(form().controls.minutes.value).toBe(20);
+    expect(element.textContent).not.toContain('Added up from the steps');
+  });
+
+  it('should publish the sum of the step times as the total time', async () => {
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    await fillValid();
+    await addStep('Bake', 'BAKING', 0, 45);
+    await submit();
+
+    const request = http.expectOne('/api/recipes');
+    const sent = JSON.parse(
+      await ((request.request.body as FormData).get('recipe') as Blob).text(),
+    );
+    expect(sent.totalTimeSeconds).toBe(2700);
+    request.flush({ id: 9 });
+  });
+
+  it('should refuse step times that add up to more than 30 days', async () => {
+    await fillValid();
+    for (let i = 0; i < 8; i++) {
+      await addStep('Wait', 'OTHER', 99, 0);
+    }
+    await submit();
+
+    http.expectNone('/api/recipes');
+    expect(element.textContent).toContain('The steps add up to more than 30 days');
+  });
+
+  it('should require a duration for a baking step but not for a no-heat step', async () => {
+    await fillValid();
+    await addStep('Bake', 'BAKING');
+    await submit();
+
+    http.expectNone('/api/recipes');
+    expect(element.textContent).toContain('Enter a duration');
+
+    form().controls.steps.at(0).patchValue({ preparationType: 'NO_HEAT' });
+    await fixture.whenStable();
+    expect(element.textContent).not.toContain('Enter a duration');
+    expect(element.textContent).toContain('Optional');
+  });
+
+  it('should ask for the text and the type of a step', async () => {
+    await fillValid();
+    await addStep('  ', null);
+    await submit();
+
+    http.expectNone('/api/recipes');
+    expect(element.textContent).toContain('Describe the step');
+    expect(element.textContent).toContain('Choose a preparation type');
+  });
+
+  it('should send the steps in order with their durations in seconds', async () => {
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    await fillValid();
+    await addStep(' Mix ', 'NO_HEAT', 0, 0, ' Dough ');
+    await addStep('Bake', 'BAKING', 1, 5);
+    await submit();
+
+    const request = http.expectOne('/api/recipes');
+    const sent = JSON.parse(
+      await ((request.request.body as FormData).get('recipe') as Blob).text(),
+    );
+    expect(sent.steps).toEqual([
+      { title: 'Dough', text: 'Mix', preparationType: 'NO_HEAT', durationSeconds: null },
+      { title: null, text: 'Bake', preparationType: 'BAKING', durationSeconds: 3900 },
+    ]);
+    request.flush({ id: 9 });
+  });
+
+  it('should show a step error that comes from the server', async () => {
+    await fillValid();
+    await addStep('Bake', 'BAKING', 0, 10);
+    await submit();
+
+    http
+      .expectOne('/api/recipes')
+      .flush(
+        { errors: { 'steps[0].text': 'Use at most 2000 characters' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain('Use at most 2000 characters');
   });
 
   function add(ingredient: CatalogIngredient) {

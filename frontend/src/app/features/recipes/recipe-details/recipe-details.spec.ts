@@ -44,6 +44,22 @@ const RECIPE: Recipe = {
     { id: 1, name: 'Gluten' },
     { id: 2, name: 'Milk' },
   ],
+  steps: [
+    {
+      position: 1,
+      title: 'Make the batter',
+      text: 'Whisk the flour and the milk.',
+      preparationType: { code: 'NO_HEAT', name: 'No-heat preparation', durationRequired: false },
+      durationSeconds: null,
+    },
+    {
+      position: 2,
+      title: null,
+      text: 'Fry until golden.',
+      preparationType: { code: 'FRYING', name: 'Frying', durationRequired: true },
+      durationSeconds: 900,
+    },
+  ],
   createdAt: '2026-12-17T10:00:00Z',
 };
 
@@ -95,6 +111,27 @@ describe('RecipeDetails', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('.ingredients')).toBeNull();
+  });
+
+  it('should list the steps in order with their type and duration', async () => {
+    http.expectOne('/api/recipes/7').flush(RECIPE);
+    await fixture.whenStable();
+
+    const steps = Array.from(element.querySelectorAll('.steps li'));
+    expect(steps.length).toBe(2);
+    expect(steps[0].textContent).toContain('Make the batter');
+    expect(steps[0].textContent).toContain('No-heat preparation');
+    expect(steps[0].textContent).toContain('Whisk the flour and the milk.');
+    expect(steps[1].textContent).toContain('Step 2');
+    expect(steps[1].textContent?.replace(/\s+/g, ' ')).toContain('Frying · 15 min');
+  });
+
+  it('should not show a preparation section for a recipe without steps', async () => {
+    http.expectOne('/api/recipes/7').flush({ ...RECIPE, steps: [] });
+    await fixture.whenStable();
+
+    expect(element.querySelector('.steps')).toBeNull();
+    expect(element.textContent).not.toContain('Preparation');
   });
 
   it('should highlight the allergens of the recipe', async () => {

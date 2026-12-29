@@ -247,6 +247,80 @@ class RecipeTests {
 	}
 
 	@Test
+	void savesStepsInTheOrderGiven() throws Exception {
+		String steps = "[%s,%s,%s]".formatted(step("Make the dough", "Mix everything.", "NO_HEAT", null),
+				step("Rest", "Let it rest.", "NO_HEAT", 1200), step(null, "Bake until golden.", "BAKING", 1500));
+
+		String location = publish(withSteps(steps), PNG).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.steps.length()").value(3))
+				.andExpect(jsonPath("$.steps[0].position").value(1))
+				.andExpect(jsonPath("$.steps[0].title").value("Make the dough"))
+				.andExpect(jsonPath("$.steps[0].durationSeconds").isEmpty())
+				.andExpect(jsonPath("$.steps[2].position").value(3))
+				.andExpect(jsonPath("$.steps[2].title").isEmpty())
+				.andExpect(jsonPath("$.steps[2].preparationType.name").value("Baking"))
+				.andExpect(jsonPath("$.steps[2].durationSeconds").value(1500))
+				.andReturn().getResponse().getHeader("Location");
+
+		mvc.perform(get(location).cookie(access)).andExpect(jsonPath("$.steps.length()").value(3))
+				.andExpect(jsonPath("$.steps[1].text").value("Let it rest."));
+	}
+
+	@Test
+	void aStepThatUsesHeatNeedsADuration() throws Exception {
+		for (String type : new String[] { "COOKING", "BAKING", "FRYING", "STEWING", "GRILLING", "BREADING", "STEAMING" }) {
+			publish(withSteps("[" + step("A", "Do it.", type, null) + "]"), PNG).andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.errors['steps[0].durationSeconds']").value("Enter a duration"));
+		}
+		publish(withSteps("[" + step("A", "Do it.", "OTHER", null) + "]"), PNG).andExpect(status().isCreated());
+		publish(withSteps("[" + step("A", "Do it.", "NO_HEAT", null) + "]"), PNG).andExpect(status().isCreated());
+		assertThat(recipes.count()).isEqualTo(2);
+	}
+
+	@Test
+	void refusesIncompleteOrUnknownSteps() throws Exception {
+		publish(withSteps("[" + step("A", "  ", "NO_HEAT", null) + "]"), PNG).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['steps[0].text']").exists());
+		publish(withSteps("[{\"text\":\"Do it.\"}]"), PNG).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['steps[0].preparationType']").exists());
+		publish(withSteps("[" + step("A", "Do it.", "TELEPORTING", null) + "]"), PNG)
+				.andExpect(status().isBadRequest());
+		publish(withSteps("[" + step("A", "Do it.", "BAKING", 0) + "]"), PNG).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['steps[0].durationSeconds']").exists());
+		assertThat(recipes.count()).isZero();
+	}
+
+	@Test
+	void theTotalTimeIsTheSumOfTheStepTimesWhenTheyHaveOne() throws Exception {
+		// The form sent 1800, but the steps add up to 2700.
+		String steps = "[%s,%s,%s]".formatted(step("A", "Mix.", "NO_HEAT", null), step("B", "Rest.", "NO_HEAT", 1200),
+				step("C", "Bake.", "BAKING", 1500));
+		publish(withSteps(steps), PNG).andExpect(status().isCreated()).andExpect(jsonPath("$.totalTimeSeconds").value(2700));
+
+		// Without any step time, the time that was sent is kept.
+		publish(withSteps("[" + step("A", "Mix.", "NO_HEAT", null) + "]"), PNG).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.totalTimeSeconds").value(1800));
+	}
+
+	@Test
+	void refusesStepTimesThatAddUpToMoreThanThirtyDays() throws Exception {
+		// Each step is allowed up to 7 days, but six steps of 6 days are more than 30 together.
+		String steps = "[" + String.join(",", java.util.Collections.nCopies(6, step("A", "Wait.", "OTHER", 518_400))) + "]";
+		publish(withSteps(steps), PNG).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.totalTimeSeconds").value("The steps add up to more than 30 days"));
+		assertThat(recipes.count()).isZero();
+	}
+
+	@Test
+	void theCatalogListsTheNinePreparationTypes() throws Exception {
+		mvc.perform(get("/api/catalog").cookie(access)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.preparationTypes.length()").value(9))
+				.andExpect(jsonPath("$.preparationTypes[?(@.code=='BAKING')].durationRequired").value(true))
+				.andExpect(jsonPath("$.preparationTypes[?(@.code=='NO_HEAT')].durationRequired").value(false))
+				.andExpect(jsonPath("$.preparationTypes[?(@.code=='OTHER')].durationRequired").value(false));
+	}
+
+	@Test
 	void showsABrandedIngredientsColor() throws Exception {
 		publish(withIngredients("[" + line("Nutella", "100", "Gram") + "]"), PNG).andExpect(status().isCreated())
 				.andExpect(jsonPath("$.ingredients[0].displayColor").value("#8B3A1A"));
@@ -315,6 +389,15 @@ class RecipeTests {
 			var recipe = recipes.findWithDetailsById(id).orElseThrow();
 			recipe.getIngredients().removeIf(line -> line.getIngredient().getName().equals(ingredient));
 		});
+	}
+
+	private String withSteps(String steps) {
+		return validJson().replaceFirst("}$", ",\"steps\":" + steps + "}");
+	}
+
+	private String step(String title, String text, String type, Integer seconds) {
+		return "{\"title\":%s,\"text\":\"%s\",\"preparationType\":\"%s\",\"durationSeconds\":%s}".formatted(
+				title == null ? "null" : "\"" + title + "\"", text, type, seconds);
 	}
 
 	private String withIngredients(String lines) {

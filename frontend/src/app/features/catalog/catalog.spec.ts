@@ -13,6 +13,7 @@ const CATALOG: CatalogData = {
   ingredientCategories: [{ id: 1, name: 'Dairy' }],
   allergens: [{ id: 1, name: 'Milk' }],
   units: [GRAM],
+  preparationTypes: [],
   ingredients: [
     {
       id: 1,

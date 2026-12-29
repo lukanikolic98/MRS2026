@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.mail.MailException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
@@ -71,6 +72,13 @@ public class ApiExceptionHandler {
 	ErrorResponse missingPart(MissingServletRequestPartException exception) {
 		String part = exception.getRequestPartName();
 		return new ErrorResponse(Map.of(part, "photo".equals(part) ? "Choose a photo" : "Choose an image"));
+	}
+
+	/** A value that cannot be read, such as a preparation type that does not exist. */
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	ErrorResponse unreadable() {
+		return new ErrorResponse(Map.of("form", "The request could not be read"));
 	}
 
 	@ExceptionHandler(InvalidInputException.class)

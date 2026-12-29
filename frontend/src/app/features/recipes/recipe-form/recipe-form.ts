@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  effect,
   OnDestroy,
   OnInit,
   computed,
@@ -35,6 +36,7 @@ import { Catalog, CatalogIngredient, CatalogService } from '../../catalog/catalo
 import { ProfileService } from '../../profile/profile.service';
 import { RecipeService } from '../recipe.service';
 
+const MAX_TOTAL_SECONDS = 2_592_000;
 const PHOTO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 
@@ -43,6 +45,20 @@ type IngredientRow = FormGroup<{
   quantity: FormControl<number | null>;
   unitId: FormControl<number | null>;
 }>;
+
+type StepRow = FormGroup<{
+  title: FormControl<string>;
+  text: FormControl<string>;
+  preparationType: FormControl<string | null>;
+  hours: FormControl<number | null>;
+  minutes: FormControl<number | null>;
+}>;
+
+const STEP_TEXT_MESSAGES: Record<string, string> = {
+  required: 'Describe the step',
+  pattern: 'Describe the step',
+  maxlength: 'Use at most 2000 characters',
+};
 
 const QUANTITY_MESSAGES: Record<string, string> = {
   required: 'Enter a quantity',
@@ -103,6 +119,7 @@ export class RecipeForm implements OnInit, OnDestroy {
     hours: this.formBuilder.control<number | null>(0, [Validators.min(0), Validators.max(99)]),
     minutes: this.formBuilder.control<number | null>(0, [Validators.min(0), Validators.max(59)]),
     ingredients: new FormArray<IngredientRow>([]),
+    steps: new FormArray<StepRow>([]),
   });
 
   /** The box that finds ingredients by name. It is not part of the recipe. */
@@ -146,6 +163,32 @@ export class RecipeForm implements OnInit, OnDestroy {
     return [...byId.values()].sort((a, b) => a.localeCompare(b));
   });
 
+  /** What each step shows: its errors only once it was touched or a publish was tried. */
+  protected readonly stepRows = computed(() => {
+    this.formEvents();
+    const submitted = this.submitted();
+    return this.form.controls.steps.controls.map((row) => {
+      const { title, text, preparationType, hours, minutes } = row.controls;
+      const durationTouched = submitted || hours.touched || minutes.touched;
+      return {
+        row,
+        key: this.stepKey(row),
+        titleError: title.errors?.['server'] ?? (title.errors ? 'Use at most 150 characters' : ''),
+        textError: this.ingredientError(text.errors, STEP_TEXT_MESSAGES, text.touched),
+        typeError: this.ingredientError(
+          preparationType.errors,
+          { required: 'Choose a preparation type' },
+          preparationType.touched,
+        ),
+        durationError:
+          minutes.errors?.['server'] ?? (durationTouched ? (row.errors?.['duration'] ?? '') : ''),
+      };
+    });
+  });
+
+  private readonly stepKeys = new WeakMap<object, number>();
+  private nextStepKey = 0;
+
   protected readonly ingredientRows = computed(() => {
     this.formEvents();
     return this.form.controls.ingredients.controls.map((row) => {
@@ -172,9 +215,21 @@ export class RecipeForm implements OnInit, OnDestroy {
     return messages;
   });
 
+  /** The sum of the step times. Zero while no step has a time. */
+  protected readonly stepsTotal = computed(() => {
+    this.formEvents();
+    return this.form.controls.steps.controls.reduce(
+      (sum, row) => sum + (this.stepSeconds(row) ?? 0),
+      0,
+    );
+  });
+
   /** The total time in seconds, or null when it is not a whole number of hours and minutes. */
   protected readonly totalSeconds = computed(() => {
     this.formEvents();
+    if (this.stepsTotal() > 0) {
+      return this.stepsTotal();
+    }
     const { hours, minutes } = this.form.controls;
     if (hours.invalid || minutes.invalid) {
       return null;
@@ -187,6 +242,9 @@ export class RecipeForm implements OnInit, OnDestroy {
     if (this.timeServerError()) {
       return this.timeServerError();
     }
+    if (this.stepsTotal() > MAX_TOTAL_SECONDS) {
+      return 'The steps add up to more than 30 days';
+    }
     if (
       !this.submitted() &&
       !(this.form.controls.hours.touched || this.form.controls.minutes.touched)
@@ -198,6 +256,30 @@ export class RecipeForm implements OnInit, OnDestroy {
     }
     return total < 60 ? 'Enter the total time' : '';
   });
+
+  /** The time typed by hand, kept while the step times take over the total. */
+  private typedTime: { hours: number | null; minutes: number | null } | null = null;
+
+  constructor() {
+    // Once a step has a time the total is their sum, so it can no longer be typed.
+    effect(() => {
+      const sum = this.stepsTotal();
+      const { hours, minutes } = this.form.controls;
+      if (sum > 0) {
+        this.typedTime ??= { hours: hours.value, minutes: minutes.value };
+        hours.setValue(Math.floor(sum / 3600), { emitEvent: false });
+        minutes.setValue(Math.floor((sum % 3600) / 60), { emitEvent: false });
+        hours.disable({ emitEvent: false });
+        minutes.disable({ emitEvent: false });
+      } else if (this.typedTime) {
+        hours.enable({ emitEvent: false });
+        minutes.enable({ emitEvent: false });
+        hours.setValue(this.typedTime.hours, { emitEvent: false });
+        minutes.setValue(this.typedTime.minutes, { emitEvent: false });
+        this.typedTime = null;
+      }
+    });
+  }
 
   ngOnInit(): void {
     this.load();
@@ -233,6 +315,69 @@ export class RecipeForm implements OnInit, OnDestroy {
       }),
     );
     this.search.setValue('');
+  }
+
+  protected addStep(): void {
+    const row: StepRow = this.formBuilder.group(
+      {
+        title: ['', Validators.maxLength(150)],
+        text: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(2000)]],
+        preparationType: this.formBuilder.control<string | null>(null, Validators.required),
+        hours: this.formBuilder.control<number | null>(0),
+        minutes: this.formBuilder.control<number | null>(0),
+      },
+      { validators: (group) => this.durationErrors(group as StepRow) },
+    );
+    this.form.controls.steps.push(row);
+  }
+
+  protected removeStep(index: number): void {
+    this.form.controls.steps.removeAt(index);
+  }
+
+  /** Moves a step one place up (-1) or down (1). */
+  protected moveStep(index: number, direction: -1 | 1): void {
+    const steps = this.form.controls.steps;
+    const target = index + direction;
+    if (target < 0 || target >= steps.length) {
+      return;
+    }
+    const row = steps.at(index);
+    steps.removeAt(index);
+    steps.insert(target, row);
+  }
+
+  protected durationRequired(code: string | null): boolean {
+    return !!this.catalog()?.preparationTypes.find((t) => t.code === code)?.durationRequired;
+  }
+
+  private stepKey(row: StepRow): number {
+    let key = this.stepKeys.get(row);
+    if (key === undefined) {
+      key = this.nextStepKey++;
+      this.stepKeys.set(row, key);
+    }
+    return key;
+  }
+
+  private stepSeconds(row: StepRow): number | null {
+    const { hours, minutes } = row.controls;
+    const h = hours.value ?? 0;
+    const m = minutes.value ?? 0;
+    return Number.isInteger(h) && Number.isInteger(m) && h >= 0 && h <= 99 && m >= 0 && m <= 59
+      ? h * 3600 + m * 60
+      : null;
+  }
+
+  /** The duration is needed for the types that use heat. */
+  private durationErrors(row: StepRow): { duration: string } | null {
+    const seconds = this.stepSeconds(row);
+    if (seconds === null) {
+      return { duration: 'Use 0 to 99 hours and 0 to 59 minutes' };
+    }
+    return seconds === 0 && this.durationRequired(row.controls.preparationType.value)
+      ? { duration: 'Enter a duration' }
+      : null;
   }
 
   protected removeIngredient(index: number): void {
@@ -276,10 +421,11 @@ export class RecipeForm implements OnInit, OnDestroy {
       this.photoError.set('Choose a photo');
     }
     this.form.markAllAsTouched();
-    if (this.form.invalid || total === null || total < 60 || !photo) {
+    if (this.form.invalid || total === null || total < 60 || total > MAX_TOTAL_SECONDS || !photo) {
       return;
     }
     const value = this.form.getRawValue();
+    const steps = this.form.controls.steps.controls.map((row) => this.stepSeconds(row));
     this.submitting.set(true);
     this.recipes
       .create(
@@ -294,6 +440,12 @@ export class RecipeForm implements OnInit, OnDestroy {
             ingredientId: row.ingredient.id,
             quantity: row.quantity,
             unitId: row.unitId!,
+          })),
+          steps: value.steps.map((step, i) => ({
+            title: step.title.trim() || null,
+            text: step.text.trim(),
+            preparationType: step.preparationType!,
+            durationSeconds: steps[i] || null,
           })),
         },
         photo,
@@ -321,6 +473,22 @@ export class RecipeForm implements OnInit, OnDestroy {
         const message = messages[`ingredients[${index}].${name}`];
         if (message) {
           const control = name === 'ingredientId' ? row.controls.ingredient : row.controls[name];
+          control.setErrors({ server: message });
+          control.markAsTouched();
+          shown = true;
+        }
+      }
+    });
+    this.form.controls.steps.controls.forEach((row, index) => {
+      const fields = {
+        title: row.controls.title,
+        text: row.controls.text,
+        preparationType: row.controls.preparationType,
+        durationSeconds: row.controls.minutes,
+      };
+      for (const [name, control] of Object.entries(fields)) {
+        const message = messages[`steps[${index}].${name}`];
+        if (message) {
           control.setErrors({ server: message });
           control.markAsTouched();
           shown = true;

@@ -77,6 +77,10 @@ public class Recipe {
 	@OrderBy("id")
 	private Set<RecipeIngredient> ingredients = new LinkedHashSet<>();
 
+	@OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true)
+	@OrderBy("position")
+	private Set<RecipeStep> steps = new LinkedHashSet<>();
+
 	@Column(nullable = false)
 	private Instant createdAt = Instant.now();
 

@@ -56,6 +56,25 @@
           }
         </ul>
       }
+      @if (current.steps.length) {
+        <h2>Preparation</h2>
+        <ol class="steps">
+          @for (step of current.steps; track step.position) {
+            <li>
+              <div class="step-head">
+                <span class="step-title">{{ step.title ?? 'Step ' + step.position }}</span>
+                <span class="step-meta">
+                  {{ step.preparationType.name }}
+                  @if (step.durationSeconds) {
+                    · {{ formatDuration(step.durationSeconds) }}
+                  }
+                </span>
+              </div>
+              <p class="step-text">{{ step.text }}</p>
+            </li>
+          }
+        </ol>
+      }
     </mat-card-content>
   </mat-card>
 } @else if (status() === 'missing') {
