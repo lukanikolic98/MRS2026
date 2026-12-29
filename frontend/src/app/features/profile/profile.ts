@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { RouterLink } from '@angular/router';
 
 import { ChangePassword } from './change-password/change-password';
 import { ProfileDetails } from './profile-details/profile-details';
@@ -25,6 +26,7 @@ import { Profile as ProfileData, ProfileService } from './profile.service';
     MatCardModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    RouterLink,
   ],
   templateUrl: './profile.html',
   styleUrl: './profile.css',

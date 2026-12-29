@@ -754,6 +754,45 @@ class RecipeTests {
 	}
 
 	@Test
+	void myFavoritesListsOnlyMyLiveFavoritesTheNewestFirst() throws Exception {
+		String first = publish(validJson(), PNG).andExpect(status().isCreated()).andReturn().getResponse()
+				.getHeader("Location");
+		String second = publish(validJson().replace("Pancakes", "Second"), PNG).andExpect(status().isCreated())
+				.andReturn().getResponse().getHeader("Location");
+		String gone = publish(validJson().replace("Pancakes", "Gone"), PNG).andExpect(status().isCreated())
+				.andReturn().getResponse().getHeader("Location");
+		mvc.perform(get("/api/favorites").cookie(access)).andExpect(jsonPath("$.length()").value(0));
+
+		for (String location : new String[] { first, gone, second }) {
+			mvc.perform(put(location + "/favorite").with(csrf()).cookie(access)).andExpect(status().isNoContent());
+		}
+		User other = new User();
+		other.setUsername("baker");
+		other.setEmail("baker@example.com");
+		other.setPasswordHash(passwordEncoder.encode("secret123"));
+		other.setEnabled(true);
+		users.save(other);
+		Cookie otherAccess = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"login\":\"baker\",\"password\":\"secret123\"}")).andReturn().getResponse()
+				.getCookie("access_token");
+		mvc.perform(put(first + "/favorite").with(csrf()).cookie(otherAccess)).andExpect(status().isNoContent());
+
+		mvc.perform(get("/api/favorites").cookie(access)).andExpect(jsonPath("$.length()").value(3))
+				.andExpect(jsonPath("$[0].title").value("Second")).andExpect(jsonPath("$[1].title").value("Gone"))
+				.andExpect(jsonPath("$[2].title").value("Pancakes")).andExpect(jsonPath("$[0].mealType.name").exists())
+				.andExpect(jsonPath("$[0].mainPhoto").exists());
+		// A deleted recipe leaves the list, and unmarking removes it too.
+		mvc.perform(delete(gone).with(csrf()).cookie(access)).andExpect(status().isNoContent());
+		mvc.perform(delete(first + "/favorite").with(csrf()).cookie(access)).andExpect(status().isNoContent());
+		mvc.perform(get("/api/favorites").cookie(access)).andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].title").value("Second"));
+		// The other user sees only their own list, and the list needs a login.
+		mvc.perform(get("/api/favorites").cookie(otherAccess)).andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].title").value("Pancakes"));
+		mvc.perform(get("/api/favorites")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void favoritesNeedALoginTheCsrfTokenAndARecipeThatExists() throws Exception {
 		String location = publish(validJson(), PNG).andExpect(status().isCreated()).andReturn().getResponse()
 				.getHeader("Location");

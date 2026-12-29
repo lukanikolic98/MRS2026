@@ -212,6 +212,13 @@ public class RecipeService {
 				.map(response -> response.withFavorite(favorites.existsByUser_IdAndRecipe_Id(userId, id)));
 	}
 
+	/** The recipes the user marked as favorites, the newest mark first. Deleted recipes are left out. */
+	@Transactional(readOnly = true)
+	public List<RecipeSummary> favoritesOf(Long userId) {
+		return favorites.findByUser_IdAndRecipe_DeletedAtIsNullOrderByCreatedAtDescIdDesc(userId).stream()
+				.map(favorite -> RecipeSummary.from(favorite.getRecipe())).toList();
+	}
+
 	/** Marks a recipe as a favorite of the user. Marking it again changes nothing. False when there is no such recipe. */
 	@Transactional
 	public boolean markFavorite(Long userId, Long recipeId) {

@@ -165,6 +165,11 @@ export class RecipeService {
     return this.http.put<void>(`/api/recipes/${id}/favorite`, null);
   }
 
+  /** The recipes I marked as favorites, the one marked last first. */
+  favorites(): Observable<RecipeSummary[]> {
+    return this.http.get<RecipeSummary[]>('/api/favorites');
+  }
+
   unmarkFavorite(id: number): Observable<void> {
     return this.http.delete<void>(`/api/recipes/${id}/favorite`);
   }

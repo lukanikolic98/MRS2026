@@ -93,6 +93,12 @@ describe('Profile', () => {
   const button = (text: string) =>
     Array.from(element.querySelectorAll('button')).find((b) => b.textContent?.includes(text))!;
 
+  it('should link my profile to my favorites', async () => {
+    await show(FULL);
+
+    expect(element.querySelector('a[href="/favorites"]')?.textContent).toContain('My favorites');
+  });
+
   it('should show the change password form in place of the recipes and go back', async () => {
     await show(FULL);
     expect(element.querySelector('app-change-password')).toBeNull();
