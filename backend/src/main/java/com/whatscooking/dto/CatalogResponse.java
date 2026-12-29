@@ -28,11 +28,12 @@ public record CatalogResponse(List<Item> mealTypes, List<Item> dishTypes, List<I
 
 	/** Branded ingredients carry a display color. The color is null for generic ones. */
 	public record IngredientView(Long id, String name, Item category, Unit unit, IngredientType type,
-			String displayColor, List<Item> allergens) {
+			String displayColor, boolean quantityOptional, List<Item> allergens) {
 
 		public static IngredientView from(Ingredient ingredient) {
 			return new IngredientView(ingredient.getId(), ingredient.getName(), Item.from(ingredient.getCategory()),
 					Unit.from(ingredient.getUnit()), ingredient.getType(), ingredient.getDisplayColor(),
+					ingredient.isQuantityOptional(),
 					ingredient.getAllergens().stream().map(Item::from)
 							.sorted(java.util.Comparator.comparing(Item::name)).toList());
 		}

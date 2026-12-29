@@ -17,6 +17,8 @@ export interface CatalogIngredient extends CatalogItem {
   type: 'GENERIC' | 'BRANDED';
   /** Text color of a branded ingredient. Null for generic ones. */
   displayColor: string | null;
+  /** True for ingredients like salt that can be used without a quantity. */
+  quantityOptional: boolean;
   allergens: CatalogItem[];
 }
 

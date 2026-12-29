@@ -62,6 +62,77 @@
           }
         </fieldset>
 
+        <section class="ingredients" aria-labelledby="ingredients-title">
+          <h2 id="ingredients-title">Ingredients</h2>
+          <mat-form-field appearance="outline">
+            <mat-label>Add an ingredient</mat-label>
+            <input
+              matInput
+              [formControl]="search"
+              [matAutocomplete]="auto"
+              autocomplete="off"
+              placeholder="Search by name"
+            />
+            <mat-icon matSuffix aria-hidden="true">search</mat-icon>
+            <mat-autocomplete #auto="matAutocomplete" (optionSelected)="addIngredient($event)">
+              @for (ingredient of matches(); track ingredient.id) {
+                <mat-option [value]="ingredient">
+                  <span [style.color]="ingredient.displayColor">{{ ingredient.name }}</span>
+                  <span class="category">{{ ingredient.category.name }}</span>
+                </mat-option>
+              } @empty {
+                <mat-option disabled>No ingredients match</mat-option>
+              }
+            </mat-autocomplete>
+          </mat-form-field>
+
+          @for (line of ingredientRows(); track line.ingredient.id; let i = $index) {
+            <div class="line" [formGroup]="line.row">
+              <span class="name" [style.color]="line.ingredient.displayColor">{{
+                line.ingredient.name
+              }}</span>
+              <mat-form-field appearance="outline" class="quantity" subscriptSizing="dynamic">
+                <mat-label>Quantity</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  formControlName="quantity"
+                  min="0"
+                  step="any"
+                  [attr.aria-label]="'Quantity of ' + line.ingredient.name"
+                />
+                @if (line.ingredient.quantityOptional) {
+                  <mat-hint>Optional</mat-hint>
+                }
+                <mat-error>{{ line.quantityError }}</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="unit" subscriptSizing="dynamic">
+                <mat-label>Unit</mat-label>
+                <mat-select
+                  formControlName="unitId"
+                  [attr.aria-label]="'Unit of ' + line.ingredient.name"
+                >
+                  @for (unit of data.units; track unit.id) {
+                    <mat-option [value]="unit.id">{{ unit.name }} ({{ unit.symbol }})</mat-option>
+                  }
+                </mat-select>
+                <mat-error>{{ line.unitError }}</mat-error>
+              </mat-form-field>
+              <button
+                matIconButton
+                type="button"
+                [attr.aria-label]="'Remove ' + line.ingredient.name"
+                (click)="removeIngredient(i)"
+              >
+                <mat-icon aria-hidden="true">close</mat-icon>
+              </button>
+              @if (line.ingredientError) {
+                <p class="failure" role="alert">{{ line.ingredientError }}</p>
+              }
+            </div>
+          }
+        </section>
+
         <div class="photo">
           <span class="label">Main photo</span>
           <input

@@ -11,6 +11,8 @@ public interface IngredientRepository extends JpaRepository<Ingredient, Long> {
 
 	boolean existsByNameIgnoreCase(String name);
 
+	java.util.Optional<com.whatscooking.model.Ingredient> findByNameIgnoreCase(String name);
+
 	@EntityGraph(attributePaths = { "category", "unit", "allergens" })
 	List<Ingredient> findAllByOrderByNameAsc();
 }

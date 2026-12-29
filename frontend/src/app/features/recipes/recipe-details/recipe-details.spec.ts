@@ -17,6 +17,29 @@ const RECIPE: Recipe = {
   totalTimeSeconds: 5400,
   mainPhoto: '/api/images/p.png',
   region: 'Belgrade',
+  ingredients: [
+    {
+      ingredientId: 1,
+      name: 'Wheat flour',
+      displayColor: null,
+      quantity: 500,
+      unit: { id: 1, name: 'Gram', symbol: 'g' },
+    },
+    {
+      ingredientId: 2,
+      name: 'Salt',
+      displayColor: null,
+      quantity: null,
+      unit: { id: 2, name: 'Pinch', symbol: 'pinch' },
+    },
+    {
+      ingredientId: 3,
+      name: 'Nutella',
+      displayColor: '#8B3A1A',
+      quantity: 100,
+      unit: { id: 1, name: 'Gram', symbol: 'g' },
+    },
+  ],
   createdAt: '2026-12-17T10:00:00Z',
 };
 
@@ -49,6 +72,25 @@ describe('RecipeDetails', () => {
     for (const part of ['Belgrade', 'Breakfast', 'Vegetarian', '1 h 30 min', '4']) {
       expect(text).toContain(part);
     }
+  });
+
+  it('should list the ingredients with quantities, salt to taste and brand colors', async () => {
+    http.expectOne('/api/recipes/7').flush(RECIPE);
+    await fixture.whenStable();
+
+    const lines = Array.from(element.querySelectorAll('.ingredients li'), (li) =>
+      li.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(lines).toEqual(['500 g Wheat flour', 'to taste Salt', '100 g Nutella']);
+    const brand = element.querySelectorAll('.ingredients li')[2].querySelector('span:last-child');
+    expect((brand as HTMLElement).style.color).toBe('rgb(139, 58, 26)');
+  });
+
+  it('should leave out the ingredients section when there are none', async () => {
+    http.expectOne('/api/recipes/7').flush({ ...RECIPE, ingredients: [] });
+    await fixture.whenStable();
+
+    expect(element.querySelector('.ingredients')).toBeNull();
   });
 
   it('should leave out the region when the author had none', async () => {

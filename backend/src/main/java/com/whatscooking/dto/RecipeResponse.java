@@ -1,15 +1,38 @@
 package com.whatscooking.dto;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 
 import com.whatscooking.dto.CatalogResponse.Item;
 import com.whatscooking.model.Recipe;
+import com.whatscooking.model.RecipeIngredient;
 
 public record RecipeResponse(Long id, String title, String author, Item mealType, Item dishType,
 		List<Item> dietTypes, int servings, long totalTimeSeconds, String mainPhoto, String region,
-		Instant createdAt) {
+		List<IngredientLine> ingredients, Instant createdAt) {
+
+	/** Branded ingredients carry their display color. The quantity is null for "to taste". */
+	public record IngredientLine(Long ingredientId, String name, String displayColor, BigDecimal quantity,
+			CatalogResponse.Unit unit) {
+
+		/** 500, 0.25 and 1.5 instead of 5E+2 or 0.250. */
+		private static BigDecimal plain(BigDecimal quantity) {
+			if (quantity == null) {
+				return null;
+			}
+			BigDecimal stripped = quantity.stripTrailingZeros();
+			return stripped.scale() < 0 ? stripped.setScale(0) : stripped;
+		}
+
+		static IngredientLine from(RecipeIngredient line) {
+			return new IngredientLine(line.getIngredient().getId(), line.getIngredient().getName(),
+					line.getIngredient().getDisplayColor(),
+					plain(line.getQuantity()),
+					CatalogResponse.Unit.from(line.getUnit()));
+		}
+	}
 
 	public static RecipeResponse from(Recipe recipe) {
 		return new RecipeResponse(recipe.getId(), recipe.getTitle(), recipe.getAuthor().getUsername(),
@@ -17,6 +40,6 @@ public record RecipeResponse(Long id, String title, String author, Item mealType
 				recipe.getDietTypes().stream().map(Item::from).sorted(Comparator.comparing(Item::name)).toList(),
 				recipe.getServings(), recipe.getTotalTimeSeconds(), recipe.getMainPhoto(),
 				recipe.getRegion() == null || recipe.getRegion().isBlank() ? null : recipe.getRegion(),
-				recipe.getCreatedAt());
+				recipe.getIngredients().stream().map(IngredientLine::from).toList(), recipe.getCreatedAt());
 	}
 }

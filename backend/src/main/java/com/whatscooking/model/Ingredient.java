@@ -50,6 +50,10 @@ public class Ingredient {
 	@Column(length = 7)
 	private String displayColor;
 
+	/** True for ingredients like salt that can be used "to taste", without a quantity. */
+	@Column(nullable = false, columnDefinition = "boolean default false")
+	private boolean quantityOptional;
+
 	@ManyToMany(fetch = FetchType.LAZY)
 	@JoinTable(name = "ingredient_allergens", joinColumns = @JoinColumn(name = "ingredient_id"),
 			inverseJoinColumns = @JoinColumn(name = "allergen_id"))

@@ -28,6 +28,23 @@
           <dd>{{ current.servings }}</dd>
         </div>
       </dl>
+      @if (current.ingredients.length) {
+        <h2>Ingredients</h2>
+        <ul class="ingredients">
+          @for (line of current.ingredients; track line.ingredientId) {
+            <li>
+              <span class="amount">
+                @if (line.quantity !== null) {
+                  {{ line.quantity }} {{ line.unit.symbol }}
+                } @else {
+                  to taste
+                }
+              </span>
+              <span [style.color]="line.displayColor">{{ line.name }}</span>
+            </li>
+          }
+        </ul>
+      }
     </mat-card-content>
   </mat-card>
 } @else if (status() === 'missing') {

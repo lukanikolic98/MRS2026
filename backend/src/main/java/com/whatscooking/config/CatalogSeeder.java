@@ -112,6 +112,9 @@ public class CatalogSeeder implements ApplicationRunner {
 			"Heinz Tomato Ketchup|Sauces and condiments|Gram||#B22222",
 			"Milka Milk Chocolate|Sweeteners and baking|Gram|Milk,Nuts,Soy|#6B3FA0");
 
+	/** Seasonings are used "to taste", so they can be added without a quantity. */
+	private static final List<String> QUANTITY_OPTIONAL_CATEGORIES = List.of("Spices and herbs");
+
 	private final MealTypeRepository mealTypes;
 	private final DishTypeRepository dishTypes;
 	private final DietTypeRepository dietTypes;
@@ -139,11 +142,18 @@ public class CatalogSeeder implements ApplicationRunner {
 		int added = 0;
 		for (String line : INGREDIENTS) {
 			String[] part = line.split("\\|", -1);
-			if (ingredients.existsByNameIgnoreCase(part[0])) {
+			boolean optional = QUANTITY_OPTIONAL_CATEGORIES.contains(part[1]);
+			var existing = ingredients.findByNameIgnoreCase(part[0]);
+			if (existing.isPresent()) {
+				// Entries seeded before this setting existed get it too.
+				if (optional && !existing.get().isQuantityOptional()) {
+					existing.get().setQuantityOptional(true);
+				}
 				continue;
 			}
 			Ingredient ingredient = new Ingredient();
 			ingredient.setName(part[0]);
+			ingredient.setQuantityOptional(optional);
 			ingredient.setCategory(categoryByName.get(part[1]));
 			ingredient.setUnit(unitByName.get(part[2]));
 			ingredient.setAllergens(new HashSet<>(Arrays.stream(part[3].split(","))

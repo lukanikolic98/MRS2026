@@ -21,6 +21,7 @@ const CATALOG: CatalogData = {
       unit: GRAM,
       type: 'GENERIC',
       displayColor: null,
+      quantityOptional: false,
       allergens: [{ id: 1, name: 'Milk' }],
     },
     {
@@ -30,6 +31,7 @@ const CATALOG: CatalogData = {
       unit: GRAM,
       type: 'BRANDED',
       displayColor: '#8B3A1A',
+      quantityOptional: false,
       allergens: [],
     },
   ],
