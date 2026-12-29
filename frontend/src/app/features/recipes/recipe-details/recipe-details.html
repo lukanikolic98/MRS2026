@@ -39,6 +39,19 @@
           <dd>{{ current.servings }}</dd>
         </div>
       </dl>
+      @if (current.story) {
+        <h2>Story</h2>
+        <p class="story">{{ current.story }}</p>
+      }
+      @if (current.photos.length) {
+        <div class="more-photos">
+          @for (photo of current.photos; track photo; let p = $index) {
+            <a [href]="photo" target="_blank" rel="noopener">
+              <img [src]="photo" [alt]="'Additional photo ' + (p + 1)" loading="lazy" />
+            </a>
+          }
+        </div>
+      }
       @if (current.ingredients.length) {
         <h2>Ingredients</h2>
         <ul class="ingredients">

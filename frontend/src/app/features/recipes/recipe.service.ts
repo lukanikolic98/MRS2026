@@ -15,6 +15,8 @@ export interface NewRecipe {
   ingredients: NewRecipeIngredient[];
   /** In the order of the preparation. */
   steps: NewRecipeStep[];
+  /** Optional. Null or left out when there is none. */
+  story: string | null;
 }
 
 export interface NewRecipeStep {
@@ -69,6 +71,10 @@ export interface Recipe {
   /** Worked out by the server from the ingredients. */
   allergens: CatalogItem[];
   steps: RecipeStep[];
+  /** The story behind the recipe. Null when the author wrote none. */
+  story: string | null;
+  /** Additional photos, in the order they were added. */
+  photos: string[];
   createdAt: string;
 }
 
@@ -76,11 +82,17 @@ export interface Recipe {
 export class RecipeService {
   private readonly http = inject(HttpClient);
 
-  /** Publishes a recipe with its main photo and the photos of its steps (one list per step). */
-  create(recipe: NewRecipe, photo: File, stepPhotos: File[][] = []): Observable<Recipe> {
+  /** Publishes a recipe with its cover photo, the photos of its steps and additional photos. */
+  create(
+    recipe: NewRecipe,
+    photo: File,
+    stepPhotos: File[][] = [],
+    extraPhotos: File[] = [],
+  ): Observable<Recipe> {
     const body = new FormData();
     body.append('recipe', new Blob([JSON.stringify(recipe)], { type: 'application/json' }));
     body.append('photo', photo);
+    extraPhotos.forEach((file) => body.append('extraPhotos', file));
     // The photos of the step at position i are the parts named stepPhotos[i].
     stepPhotos.forEach((files, index) =>
       files.forEach((file) => body.append(`stepPhotos[${index}]`, file)),

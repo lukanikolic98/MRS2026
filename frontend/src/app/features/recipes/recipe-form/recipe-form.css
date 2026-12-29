@@ -213,3 +213,9 @@ h2 {
   background: var(--mat-sys-surface);
   border-radius: 50%;
 }
+
+.story {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

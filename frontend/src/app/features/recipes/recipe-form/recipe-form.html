@@ -275,29 +275,72 @@
         </section>
 
         <div class="photo">
-          <span class="label">Main photo</span>
+          <span class="label">Cover photo</span>
           <input
             #file
             class="file"
             type="file"
             [accept]="accept"
-            aria-label="Choose a main photo"
+            aria-label="Choose a cover photo"
             (change)="choosePhoto($event)"
           />
           @if (preview(); as source) {
-            <img [src]="source" alt="Preview of the main photo" />
+            <img [src]="source" alt="Preview of the cover photo" />
             <button matButton type="button" (click)="removePhoto()">
-              <mat-icon aria-hidden="true">delete</mat-icon>Remove photo
+              <mat-icon aria-hidden="true">delete</mat-icon>Remove cover photo
             </button>
           } @else {
             <button matButton="outlined" type="button" (click)="file.click()">
-              <mat-icon aria-hidden="true">photo_camera</mat-icon>Choose a photo
+              <mat-icon aria-hidden="true">photo_camera</mat-icon>Choose a cover photo
             </button>
           }
           @if (photoError()) {
             <p class="failure" role="alert">{{ photoError() }}</p>
           }
         </div>
+
+        <section class="story" aria-labelledby="story-title">
+          <h2 id="story-title">Story and photos</h2>
+          <mat-form-field appearance="outline">
+            <mat-label>Story (optional)</mat-label>
+            <textarea matInput formControlName="story" rows="4"></textarea>
+            <mat-hint align="end"
+              >{{ form.controls.story.value.length }} / {{ maxStoryLength }}</mat-hint
+            >
+            <mat-error>{{ errors().story }}</mat-error>
+          </mat-form-field>
+          <span class="label">Additional photos (optional)</span>
+          <div class="step-photos extra-photos">
+            @for (photo of extraPhotos(); track photo.url; let p = $index) {
+              <div class="thumb">
+                <img [src]="photo.url" [alt]="'Additional photo ' + (p + 1)" />
+                <button
+                  matIconButton
+                  type="button"
+                  [attr.aria-label]="'Remove additional photo ' + (p + 1)"
+                  (click)="removeExtraPhoto(p)"
+                >
+                  <mat-icon aria-hidden="true">close</mat-icon>
+                </button>
+              </div>
+            }
+            <input
+              #extraFile
+              class="file"
+              type="file"
+              multiple
+              [accept]="accept"
+              aria-label="Choose additional photos"
+              (change)="chooseExtraPhotos($event)"
+            />
+            <button matButton="outlined" type="button" (click)="extraFile.click()">
+              <mat-icon aria-hidden="true">add_a_photo</mat-icon>Add photos
+            </button>
+          </div>
+          @if (extraPhotosError()) {
+            <p class="failure" role="alert">{{ extraPhotosError() }}</p>
+          }
+        </section>
 
         @if (region()) {
           <p class="hint">

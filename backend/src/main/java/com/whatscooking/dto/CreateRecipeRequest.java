@@ -10,7 +10,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** The basic data of a recipe. The main photo travels next to it as a file. */
+/** The basic data of a recipe. The cover photo travels next to it as a file. */
 public record CreateRecipeRequest(
 		@NotBlank(message = "Enter a title")
 		@Size(max = 150, message = "Use at most 150 characters")
@@ -39,5 +39,9 @@ public record CreateRecipeRequest(
 		List<@Valid RecipeIngredientRequest> ingredients,
 
 		/** Optional. The order of the list is the order of the preparation. */
-		List<@Valid RecipeStepRequest> steps) {
+		List<@Valid RecipeStepRequest> steps,
+
+		/** Optional. */
+		@Size(max = 5000, message = "Use at most 5000 characters")
+		String story) {
 }

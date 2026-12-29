@@ -124,7 +124,7 @@ describe('RecipeForm', () => {
       'Choose at least one diet type',
       'Enter the number of servings',
       'Enter the total time',
-      'Choose a photo',
+      'Choose a cover photo',
     ]) {
       expect(text).toContain(part);
     }
@@ -157,6 +157,7 @@ describe('RecipeForm', () => {
       servings: 4,
       totalTimeSeconds: 1800,
       ingredients: [],
+      story: null,
       steps: [],
     });
     request.flush({ id: 9 });
@@ -210,6 +211,68 @@ describe('RecipeForm', () => {
 
   const stepImages = (step: number) =>
     Array.from(element.querySelectorAll('.step')[step].querySelectorAll('.thumb img'));
+
+  async function chooseExtraPhotos(files: File[]) {
+    const input = element.querySelector<HTMLInputElement>('.extra-photos input[type="file"]')!;
+    Object.defineProperty(input, 'files', { value: files, configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+  }
+
+  const extraImages = () => Array.from(element.querySelectorAll('.extra-photos .thumb img'));
+
+  it('should send the story and the additional photos', async () => {
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    await fillValid();
+    form().patchValue({ story: "  Grandma's recipe.  " });
+    await chooseExtraPhotos([png(), png(20)]);
+    expect(extraImages().length).toBe(2);
+    await submit();
+
+    const request = http.expectOne('/api/recipes');
+    const body = request.request.body as FormData;
+    expect(JSON.parse(await (body.get('recipe') as Blob).text()).story).toBe("Grandma's recipe.");
+    expect(body.getAll('extraPhotos').length).toBe(2);
+    request.flush({ id: 9 });
+  });
+
+  it('should publish without a story or additional photos', async () => {
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    await fillValid();
+    form().patchValue({ story: '   ' });
+    await submit();
+
+    const request = http.expectOne('/api/recipes');
+    const body = request.request.body as FormData;
+    expect(JSON.parse(await (body.get('recipe') as Blob).text()).story).toBeNull();
+    expect(body.getAll('extraPhotos').length).toBe(0);
+    request.flush({ id: 9 });
+  });
+
+  it('should remove an additional photo and refuse bad ones', async () => {
+    await chooseExtraPhotos([png(), png(20)]);
+    element
+      .querySelector<HTMLButtonElement>('button[aria-label="Remove additional photo 1"]')!
+      .click();
+    await fixture.whenStable();
+    expect(extraImages().length).toBe(1);
+
+    await chooseExtraPhotos([new File(['x'], 'notes.txt', { type: 'text/plain' })]);
+    expect(element.textContent).toContain('PNG, JPEG, WebP or GIF');
+
+    await chooseExtraPhotos(Array.from({ length: 12 }, () => png()));
+    expect(extraImages().length).toBe(10);
+    expect(element.textContent).toContain('Use at most 10 photos in all');
+  });
+
+  it('should not accept a story over 5000 characters', async () => {
+    await fillValid();
+    form().patchValue({ story: 'x'.repeat(5001) });
+    await submit();
+
+    http.expectNone('/api/recipes');
+    expect(element.textContent).toContain('Use at most 5000 characters');
+  });
 
   it('should add several photos to a step and remove one of them', async () => {
     await addStep('Mix', 'NO_HEAT');
