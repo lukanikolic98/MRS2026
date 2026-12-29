@@ -1,29 +1,49 @@
-<h1>Profile</h1>
 @if (profile(); as current) {
-  <mat-card appearance="outlined">
-    <mat-card-content>
-      <app-profile-image
-        [image]="current.profileImage"
-        [username]="current.username"
-        (changed)="profile.set($event)"
-      />
-      <h2>{{ current.username }}</h2>
-      @if (editing()) {
-        <app-profile-edit
-          [profile]="current"
-          (saved)="profile.set($event); editing.set(false)"
-          (cancelled)="editing.set(false)"
+  <h1 class="visually-hidden">Profile</h1>
+  <app-profile-layout>
+    <mat-card sidebar appearance="outlined">
+      <mat-card-content>
+        <app-profile-image
+          [image]="current.profileImage"
+          [username]="current.username"
+          (changed)="profile.set($event)"
         />
-      } @else {
-        <app-profile-details [profile]="current" />
-        <button matButton type="button" (click)="editing.set(true)">
-          <mat-icon aria-hidden="true">edit</mat-icon>Edit profile
-        </button>
-      }
-    </mat-card-content>
-  </mat-card>
-  <app-change-password />
+        <h2>{{ current.username }}</h2>
+        @if (editing()) {
+          <app-profile-edit
+            [profile]="current"
+            (saved)="profile.set($event); editing.set(false)"
+            (cancelled)="editing.set(false)"
+          />
+        } @else {
+          <app-profile-details [profile]="current" />
+          <div class="actions">
+            <button matButton="outlined" type="button" (click)="editing.set(true)">
+              <mat-icon aria-hidden="true">edit</mat-icon>Edit profile
+            </button>
+            <button
+              matButton="outlined"
+              type="button"
+              [attr.aria-pressed]="view() === 'password'"
+              (click)="view.set('password')"
+            >
+              <mat-icon aria-hidden="true">lock</mat-icon>Change password
+            </button>
+          </div>
+        }
+      </mat-card-content>
+    </mat-card>
+    @if (view() === 'password') {
+      <button matButton type="button" class="back" (click)="view.set('recipes')">
+        <mat-icon aria-hidden="true">arrow_back</mat-icon>Back to recipes
+      </button>
+      <app-change-password />
+    } @else {
+      <app-profile-recipes [username]="current.username" [own]="true" />
+    }
+  </app-profile-layout>
 } @else if (failed()) {
+  <h1>Profile</h1>
   <p class="failure" role="alert">We couldn't load your profile.</p>
   <button matButton="filled" type="button" (click)="load()">Try again</button>
 } @else {

@@ -15,6 +15,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.whatscooking.dto.CreateRecipeRequest;
 import com.whatscooking.dto.RecipeIngredientRequest;
 import com.whatscooking.dto.RecipeResponse;
+import com.whatscooking.dto.RecipeSummary;
 import com.whatscooking.dto.RecipeStepRequest;
 import com.whatscooking.exception.InvalidCredentialsException;
 import com.whatscooking.exception.InvalidImageException;
@@ -132,6 +133,14 @@ public class RecipeService {
 				throw new InvalidInputException(field, "Use at most " + MAX_STEP_PHOTOS + " photos per step");
 			}
 		});
+	}
+
+	/** The recipes on a profile, the newest first. Empty when there is no active user with that name. */
+	@Transactional(readOnly = true)
+	public Optional<List<RecipeSummary>> findByAuthor(String username) {
+		return users.findByUsernameIgnoreCase(username).filter(User::isEnabled)
+				.map(author -> recipes.findByAuthorOrderByCreatedAtDescIdDesc(author).stream()
+						.map(RecipeSummary::from).toList());
 	}
 
 	@Transactional(readOnly = true)

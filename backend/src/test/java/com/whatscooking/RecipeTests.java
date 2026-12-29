@@ -422,6 +422,52 @@ class RecipeTests {
 	}
 
 	@Test
+	void listsTheRecipesOnAProfileNewestFirst() throws Exception {
+		publish(validJson().replace("Pancakes", "First"), PNG).andExpect(status().isCreated());
+		publish(validJson().replace("Pancakes", "Second"), PNG).andExpect(status().isCreated());
+
+		mvc.perform(get("/api/profile/chef/recipes").cookie(access)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0].title").value("Second"))
+				.andExpect(jsonPath("$[1].title").value("First"))
+				.andExpect(jsonPath("$[0].mealType.name").value("Breakfast"))
+				.andExpect(jsonPath("$[0].dietTypes.length()").value(2))
+				.andExpect(jsonPath("$[0].servings").value(4)).andExpect(jsonPath("$[0].totalTimeSeconds").value(1800))
+				.andExpect(jsonPath("$[0].mainPhoto").value(org.hamcrest.Matchers.startsWith("/api/images/")))
+				.andExpect(jsonPath("$[0].id").isNumber());
+		// The name is not case sensitive, like on the profile page.
+		mvc.perform(get("/api/profile/CHEF/recipes").cookie(access)).andExpect(jsonPath("$.length()").value(2));
+	}
+
+	@Test
+	void aProfileListsOnlyItsOwnRecipesAndIsEmptyWithoutAny() throws Exception {
+		publish(validJson(), PNG).andExpect(status().isCreated());
+		User other = new User();
+		other.setUsername("baker");
+		other.setEmail("baker@example.com");
+		other.setPasswordHash(passwordEncoder.encode("secret123"));
+		other.setEnabled(true);
+		users.save(other);
+
+		mvc.perform(get("/api/profile/baker/recipes").cookie(access)).andExpect(status().isOk())
+				.andExpect(jsonPath("$").isEmpty());
+		mvc.perform(get("/api/profile/chef/recipes").cookie(access)).andExpect(jsonPath("$.length()").value(1));
+	}
+
+	@Test
+	void theRecipesOfAnUnknownOrInactiveUserAreNotFoundAndALoginIsNeeded() throws Exception {
+		User inactive = new User();
+		inactive.setUsername("ghost");
+		inactive.setEmail("ghost@example.com");
+		inactive.setPasswordHash(passwordEncoder.encode("secret123"));
+		inactive.setEnabled(false);
+		users.save(inactive);
+
+		mvc.perform(get("/api/profile/nobody/recipes").cookie(access)).andExpect(status().isNotFound());
+		mvc.perform(get("/api/profile/ghost/recipes").cookie(access)).andExpect(status().isNotFound());
+		mvc.perform(get("/api/profile/chef/recipes")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void theCatalogListsTheNinePreparationTypes() throws Exception {
 		mvc.perform(get("/api/catalog").cookie(access)).andExpect(status().isOk())
 				.andExpect(jsonPath("$.preparationTypes.length()").value(9))

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { Profile } from './profile';
 
@@ -19,7 +20,7 @@ describe('Profile', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     fixture = TestBed.createComponent(Profile);
     element = fixture.nativeElement as HTMLElement;
@@ -29,8 +30,10 @@ describe('Profile', () => {
 
   afterEach(() => http.verify());
 
-  async function show(body: object) {
+  async function show(body: object, recipes: object[] = []) {
     http.expectOne('/api/profile/me').flush(body);
+    await fixture.whenStable();
+    http.expectOne('/api/profile/chef/recipes').flush(recipes);
     await fixture.whenStable();
   }
 
@@ -58,6 +61,62 @@ describe('Profile', () => {
     expect(rows[1]).toContain('Biography');
     expect(rows[1]).toContain('Not set');
     expect(rows[2]).toContain('0');
+  });
+
+  it('should list my published recipes, or say that there are none', async () => {
+    await show(FULL, [
+      {
+        id: 4,
+        title: 'Pancakes',
+        mealType: { id: 1, name: 'Breakfast' },
+        dishType: { id: 2, name: 'Pancakes' },
+        dietTypes: [],
+        servings: 4,
+        totalTimeSeconds: 1800,
+        mainPhoto: '/api/images/p.png',
+        createdAt: '2026-12-17T10:00:00Z',
+      },
+    ]);
+    expect(element.querySelector('.recipe')?.getAttribute('href')).toBe('/recipes/4');
+    expect(element.textContent).toContain('Pancakes');
+  });
+
+  it('should say I have no recipes yet when there are none', async () => {
+    await show(FULL);
+
+    expect(element.querySelector('.recipe')).toBeNull();
+    expect(element.textContent).toContain("You haven't published any recipes yet.");
+  });
+
+  const button = (text: string) =>
+    Array.from(element.querySelectorAll('button')).find((b) => b.textContent?.includes(text))!;
+
+  it('should show the change password form in place of the recipes and go back', async () => {
+    await show(FULL);
+    expect(element.querySelector('app-change-password')).toBeNull();
+
+    button('Change password').click();
+    await fixture.whenStable();
+    expect(element.querySelector('app-change-password')).not.toBeNull();
+    expect(element.querySelector('app-profile-recipes')).toBeNull();
+    // The profile stays on the left.
+    expect(element.querySelector('aside')?.textContent).toContain('Belgrade');
+
+    button('Back to recipes').click();
+    await fixture.whenStable();
+    http.expectOne('/api/profile/chef/recipes').flush([]);
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-change-password')).toBeNull();
+    expect(element.querySelector('app-profile-recipes')).not.toBeNull();
+  });
+
+  it('should keep the profile on the left and the recipes in the middle', async () => {
+    await show(FULL);
+
+    expect(element.querySelector('aside h2')?.textContent).toBe('chef');
+    expect(element.querySelector('aside app-profile-recipes')).toBeNull();
+    expect(element.querySelector('section app-profile-recipes')).not.toBeNull();
   });
 
   it('should offer to try again when the profile cannot be loaded', async () => {

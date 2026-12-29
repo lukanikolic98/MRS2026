@@ -46,6 +46,19 @@ export interface NewRecipeIngredient {
   unitId: number;
 }
 
+/** What a list of recipes shows about each one. */
+export interface RecipeSummary {
+  id: number;
+  title: string;
+  mealType: CatalogItem;
+  dishType: CatalogItem;
+  dietTypes: CatalogItem[];
+  servings: number;
+  totalTimeSeconds: number;
+  mainPhoto: string;
+  createdAt: string;
+}
+
 export interface RecipeIngredient {
   ingredientId: number;
   name: string;
@@ -98,6 +111,11 @@ export class RecipeService {
       files.forEach((file) => body.append(`stepPhotos[${index}]`, file)),
     );
     return this.http.post<Recipe>('/api/recipes', body);
+  }
+
+  /** The recipes on a profile, the newest first. */
+  recipesOf(username: string): Observable<RecipeSummary[]> {
+    return this.http.get<RecipeSummary[]>(`/api/profile/${encodeURIComponent(username)}/recipes`);
   }
 
   recipe(id: number | string): Observable<Recipe> {

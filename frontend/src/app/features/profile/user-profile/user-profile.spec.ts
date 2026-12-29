@@ -46,12 +46,24 @@ describe('UserProfile', () => {
     await open('baker');
     http.expectOne('/api/profile/baker').flush(BAKER);
     await fixture.whenStable();
+    http.expectOne('/api/profile/baker/recipes').flush([]);
+    await fixture.whenStable();
 
     expect(element.querySelector('h2')?.textContent).toBe('baker');
     expect(element.querySelector('img.avatar')?.getAttribute('src')).toBe('/api/images/b.png');
     expect(element.textContent).toContain('Paris');
     expect(element.textContent).toContain('Bread.');
     expect(element.querySelector('button, input, textarea')).toBeNull();
+  });
+
+  it("should say that the user hasn't published any recipes", async () => {
+    await open('baker');
+    http.expectOne('/api/profile/baker').flush(BAKER);
+    await fixture.whenStable();
+    http.expectOne('/api/profile/baker/recipes').flush([]);
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain("baker hasn't published any recipes yet.");
   });
 
   it('should say when the user does not exist', async () => {
