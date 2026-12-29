@@ -23,12 +23,14 @@ import com.whatscooking.exception.InvalidCredentialsException;
 import com.whatscooking.exception.InvalidImageException;
 import com.whatscooking.exception.InvalidInputException;
 import com.whatscooking.model.DietType;
+import com.whatscooking.model.Favorite;
 import com.whatscooking.model.Ingredient;
 import com.whatscooking.model.Recipe;
 import com.whatscooking.model.RecipeIngredient;
 import com.whatscooking.model.RecipeStep;
 import com.whatscooking.model.User;
 import com.whatscooking.repository.DietTypeRepository;
+import com.whatscooking.repository.FavoriteRepository;
 import com.whatscooking.repository.DishTypeRepository;
 import com.whatscooking.repository.IngredientRepository;
 import com.whatscooking.repository.MealTypeRepository;
@@ -54,6 +56,7 @@ public class RecipeService {
 	private final IngredientRepository ingredients;
 	private final MeasurementUnitRepository units;
 	private final ProfileImageStorage imageStorage;
+	private final FavoriteRepository favorites;
 
 	/**
 	 * Publishes a recipe. The author's region as it is now is saved with it, so a later change of
@@ -90,7 +93,8 @@ public class RecipeService {
 		Set<String> ownStepPhotos = new HashSet<>();
 		recipe.getSteps().forEach(step -> ownStepPhotos.addAll(step.getPhotos()));
 		fill(recipe, request, ownExtras, ownStepPhotos);
-		return saveWithPhotos(recipe, photo, extraPhotos, stepPhotos);
+		return saveWithPhotos(recipe, photo, extraPhotos, stepPhotos)
+				.withFavorite(favorites.existsByUser_IdAndRecipe_Id(userId, recipeId));
 	}
 
 	/**
@@ -201,9 +205,33 @@ public class RecipeService {
 						.map(RecipeSummary::from).toList());
 	}
 
+	/** A recipe, as the given user sees it: with their favorite mark. */
 	@Transactional(readOnly = true)
-	public Optional<RecipeResponse> find(Long id) {
-		return recipes.findWithDetailsByIdAndDeletedAtIsNull(id).map(RecipeResponse::from);
+	public Optional<RecipeResponse> find(Long userId, Long id) {
+		return recipes.findWithDetailsByIdAndDeletedAtIsNull(id).map(RecipeResponse::from)
+				.map(response -> response.withFavorite(favorites.existsByUser_IdAndRecipe_Id(userId, id)));
+	}
+
+	/** Marks a recipe as a favorite of the user. Marking it again changes nothing. False when there is no such recipe. */
+	@Transactional
+	public boolean markFavorite(Long userId, Long recipeId) {
+		Optional<Recipe> recipe = recipes.findById(recipeId).filter(found -> found.getDeletedAt() == null);
+		if (recipe.isEmpty()) {
+			return false;
+		}
+		if (!favorites.existsByUser_IdAndRecipe_Id(userId, recipeId)) {
+			Favorite favorite = new Favorite();
+			favorite.setUser(users.getReferenceById(userId));
+			favorite.setRecipe(recipe.get());
+			favorites.save(favorite);
+		}
+		return true;
+	}
+
+	/** Removes the mark. Nothing happens when the recipe was not a favorite. */
+	@Transactional
+	public void unmarkFavorite(Long userId, Long recipeId) {
+		favorites.deleteByUser_IdAndRecipe_Id(userId, recipeId);
 	}
 
 	public enum DeleteOutcome { DELETED, NOT_FOUND, NOT_THE_AUTHOR }

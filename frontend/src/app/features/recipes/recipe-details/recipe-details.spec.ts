@@ -65,6 +65,7 @@ const RECIPE: Recipe = {
   story: 'My grandmother made it\nevery Sunday.',
   photos: ['/api/images/x.png', '/api/images/y.png'],
   createdAt: '2026-12-17T10:00:00Z',
+  favorite: false,
 };
 
 describe('RecipeDetails', () => {
@@ -96,6 +97,59 @@ describe('RecipeDetails', () => {
     for (const part of ['Belgrade', 'Breakfast', 'Vegetarian', '1 h 30 min', '4']) {
       expect(text).toContain(part);
     }
+  });
+
+  const heart = () => element.querySelector<HTMLButtonElement>('button.favorite')!;
+
+  it('should show whether the recipe is a favorite and mark it', async () => {
+    http.expectOne('/api/recipes/7').flush(RECIPE);
+    await fixture.whenStable();
+    expect(heart().getAttribute('aria-pressed')).toBe('false');
+    expect(heart().getAttribute('aria-label')).toBe('Add to favorites');
+
+    heart().click();
+    await fixture.whenStable();
+    expect(heart().disabled).toBe(true);
+    http.expectOne({ method: 'PUT', url: '/api/recipes/7/favorite' }).flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+    await fixture.whenStable();
+
+    expect(heart().getAttribute('aria-pressed')).toBe('true');
+    expect(heart().getAttribute('aria-label')).toBe('Remove from favorites');
+    expect(heart().disabled).toBe(false);
+  });
+
+  it('should open a recipe that is already a favorite and unmark it', async () => {
+    http.expectOne('/api/recipes/7').flush({ ...RECIPE, favorite: true });
+    await fixture.whenStable();
+    expect(heart().getAttribute('aria-pressed')).toBe('true');
+
+    heart().click();
+    http.expectOne({ method: 'DELETE', url: '/api/recipes/7/favorite' }).flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+    await fixture.whenStable();
+
+    expect(heart().getAttribute('aria-pressed')).toBe('false');
+    expect(heart().getAttribute('aria-label')).toBe('Add to favorites');
+  });
+
+  it('should keep the state and say so when the favorite cannot be changed', async () => {
+    http.expectOne('/api/recipes/7').flush(RECIPE);
+    await fixture.whenStable();
+
+    heart().click();
+    http.expectOne('/api/recipes/7/favorite').flush(null, { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+
+    expect(heart().getAttribute('aria-pressed')).toBe('false');
+    expect(heart().disabled).toBe(false);
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      "We couldn't change your favorites",
+    );
   });
 
   it('should list the ingredients with quantities, salt to taste and brand colors', async () => {

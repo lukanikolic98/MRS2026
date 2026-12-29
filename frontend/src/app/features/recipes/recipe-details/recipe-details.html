@@ -2,7 +2,25 @@
   <mat-card appearance="outlined">
     <img class="photo" [src]="current.mainPhoto" [alt]="current.title" />
     <mat-card-content>
-      <h1>{{ current.title }}</h1>
+      <div class="title-row">
+        <h1>{{ current.title }}</h1>
+        <button
+          matIconButton
+          type="button"
+          class="favorite"
+          [class.on]="current.favorite"
+          [attr.aria-pressed]="current.favorite"
+          [attr.aria-label]="current.favorite ? 'Remove from favorites' : 'Add to favorites'"
+          [matTooltip]="current.favorite ? 'Remove from favorites' : 'Add to favorites'"
+          [disabled]="savingFavorite()"
+          (click)="toggleFavorite(current)"
+        >
+          <mat-icon aria-hidden="true">favorite</mat-icon>
+        </button>
+      </div>
+      @if (favoriteError()) {
+        <p class="failure" role="alert">{{ favoriteError() }}</p>
+      }
       <p class="author">
         by <a [routerLink]="['/users', current.author]">{{ current.author }}</a>
         @if (current.region) {

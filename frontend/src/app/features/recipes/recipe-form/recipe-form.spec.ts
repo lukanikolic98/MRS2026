@@ -674,6 +674,7 @@ describe('RecipeForm when editing', () => {
     story: 'My story',
     photos: ['/api/images/e1.png', '/api/images/e2.png'],
     createdAt: '2026-12-17T10:00:00Z',
+    favorite: false,
   };
 
   const me = (username = 'chef') => ({

@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -64,6 +65,9 @@ class RecipeTests {
 	private RecipeRepository recipes;
 
 	@Autowired
+	private com.whatscooking.repository.FavoriteRepository favorites;
+
+	@Autowired
 	private MealTypeRepository mealTypes;
 
 	@Autowired
@@ -97,6 +101,7 @@ class RecipeTests {
 		try (var files = Files.list(uploads)) {
 			files.forEach(file -> file.toFile().delete());
 		}
+		favorites.deleteAll();
 		recipes.deleteAll();
 		resetTokens.deleteAll();
 		refreshTokens.deleteAll();
@@ -701,6 +706,64 @@ class RecipeTests {
 		update(999999, validJson(), null, access).andExpect(status().isNotFound());
 		mvc.perform(delete("/api/recipes/" + id).with(csrf()).cookie(access)).andExpect(status().isNoContent());
 		update(id, validJson(), null, access).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void aRecipeCanBeMarkedAndUnmarkedAsAFavoriteAndTheStateStays() throws Exception {
+		String location = publish(validJson(), PNG).andExpect(status().isCreated()).andReturn().getResponse()
+				.getHeader("Location");
+		mvc.perform(get(location).cookie(access)).andExpect(jsonPath("$.favorite").value(false));
+
+		mvc.perform(put(location + "/favorite").with(csrf()).cookie(access)).andExpect(status().isNoContent());
+		// Marking it again is fine and does not add a second favorite.
+		mvc.perform(put(location + "/favorite").with(csrf()).cookie(access)).andExpect(status().isNoContent());
+
+		assertThat(favorites.count()).isEqualTo(1);
+		mvc.perform(get(location).cookie(access)).andExpect(jsonPath("$.favorite").value(true));
+		// The mark is kept when the recipe is edited.
+		String id = location.substring(location.lastIndexOf('/') + 1);
+		update(Long.parseLong(id), validJson(), null, access).andExpect(jsonPath("$.favorite").value(true));
+
+		mvc.perform(delete(location + "/favorite").with(csrf()).cookie(access)).andExpect(status().isNoContent());
+		mvc.perform(delete(location + "/favorite").with(csrf()).cookie(access)).andExpect(status().isNoContent());
+		assertThat(favorites.count()).isZero();
+		mvc.perform(get(location).cookie(access)).andExpect(jsonPath("$.favorite").value(false));
+	}
+
+	@Test
+	void aFavoriteBelongsToOneUserOnly() throws Exception {
+		String location = publish(validJson(), PNG).andExpect(status().isCreated()).andReturn().getResponse()
+				.getHeader("Location");
+		User other = new User();
+		other.setUsername("baker");
+		other.setEmail("baker@example.com");
+		other.setPasswordHash(passwordEncoder.encode("secret123"));
+		other.setEnabled(true);
+		users.save(other);
+		Cookie otherAccess = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"login\":\"baker\",\"password\":\"secret123\"}")).andReturn().getResponse()
+				.getCookie("access_token");
+
+		mvc.perform(put(location + "/favorite").with(csrf()).cookie(otherAccess)).andExpect(status().isNoContent());
+
+		mvc.perform(get(location).cookie(otherAccess)).andExpect(jsonPath("$.favorite").value(true));
+		mvc.perform(get(location).cookie(access)).andExpect(jsonPath("$.favorite").value(false));
+		// Unmarking changes only my own mark.
+		mvc.perform(delete(location + "/favorite").with(csrf()).cookie(access)).andExpect(status().isNoContent());
+		mvc.perform(get(location).cookie(otherAccess)).andExpect(jsonPath("$.favorite").value(true));
+	}
+
+	@Test
+	void favoritesNeedALoginTheCsrfTokenAndARecipeThatExists() throws Exception {
+		String location = publish(validJson(), PNG).andExpect(status().isCreated()).andReturn().getResponse()
+				.getHeader("Location");
+
+		mvc.perform(put(location + "/favorite").with(csrf())).andExpect(status().isUnauthorized());
+		mvc.perform(put(location + "/favorite").cookie(access)).andExpect(status().isForbidden());
+		mvc.perform(put("/api/recipes/999999/favorite").with(csrf()).cookie(access)).andExpect(status().isNotFound());
+		mvc.perform(delete(location).with(csrf()).cookie(access)).andExpect(status().isNoContent());
+		mvc.perform(put(location + "/favorite").with(csrf()).cookie(access)).andExpect(status().isNotFound());
+		assertThat(favorites.count()).isZero();
 	}
 
 	@Test
