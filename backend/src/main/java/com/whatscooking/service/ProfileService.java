@@ -66,6 +66,6 @@ public class ProfileService {
 
 	/** Every recipe is published as soon as it is created. */
 	private long countPublishedRecipes(User user) {
-		return recipes.countByAuthor(user);
+		return recipes.countByAuthorAndDeletedAtIsNull(user);
 	}
 }

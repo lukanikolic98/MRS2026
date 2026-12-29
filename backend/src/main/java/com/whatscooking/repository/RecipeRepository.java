@@ -11,13 +11,14 @@ import com.whatscooking.model.User;
 
 public interface RecipeRepository extends JpaRepository<Recipe, Long> {
 
-	long countByAuthor(User author);
+	/** Deleted recipes are kept in the database but are never counted, listed or opened. */
+	long countByAuthorAndDeletedAtIsNull(User author);
 
 	@EntityGraph(attributePaths = { "author", "mealType", "dishType", "dietTypes", "ingredients",
 			"ingredients.ingredient", "ingredients.ingredient.allergens", "ingredients.unit", "photos", "steps", "steps.photos" })
-	Optional<Recipe> findWithDetailsById(Long id);
+	Optional<Recipe> findWithDetailsByIdAndDeletedAtIsNull(Long id);
 
 	/** The recipes of an author, the newest first. */
 	@EntityGraph(attributePaths = { "mealType", "dishType", "dietTypes" })
-	List<Recipe> findByAuthorOrderByCreatedAtDescIdDesc(User author);
+	List<Recipe> findByAuthorAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(User author);
 }

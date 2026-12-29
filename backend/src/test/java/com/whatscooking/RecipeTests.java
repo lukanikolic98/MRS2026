@@ -2,6 +2,7 @@ package com.whatscooking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -468,6 +469,66 @@ class RecipeTests {
 	}
 
 	@Test
+	void theAuthorDeletesARecipeAndItDisappearsEverywhere() throws Exception {
+		String location = publish(validJson(), PNG).andExpect(status().isCreated()).andReturn().getResponse()
+				.getHeader("Location");
+		publish(validJson().replace("Pancakes", "Second"), PNG).andExpect(status().isCreated());
+
+		mvc.perform(delete(location).with(csrf()).cookie(access)).andExpect(status().isNoContent());
+
+		mvc.perform(get(location).cookie(access)).andExpect(status().isNotFound());
+		mvc.perform(get("/api/profile/chef/recipes").cookie(access)).andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].title").value("Second"));
+		mvc.perform(get("/api/profile/me").cookie(access)).andExpect(jsonPath("$.publishedRecipes").value(1));
+		// Soft delete: the recipe and its photo stay stored, only marked as deleted.
+		assertThat(recipes.count()).isEqualTo(2);
+		assertThat(recipes.findAll()).filteredOn(r -> r.getDeletedAt() != null).hasSize(1);
+		try (var files = Files.list(uploads)) {
+			assertThat(files.count()).isEqualTo(2);
+		}
+	}
+
+	@Test
+	void onlyTheAuthorCanDeleteARecipe() throws Exception {
+		String location = publish(validJson(), PNG).andExpect(status().isCreated()).andReturn().getResponse()
+				.getHeader("Location");
+		User other = new User();
+		other.setUsername("baker");
+		other.setEmail("baker@example.com");
+		other.setPasswordHash(passwordEncoder.encode("secret123"));
+		other.setEnabled(true);
+		users.save(other);
+		Cookie otherAccess = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"login\":\"baker\",\"password\":\"secret123\"}")).andReturn().getResponse()
+				.getCookie("access_token");
+
+		mvc.perform(delete(location).with(csrf()).cookie(otherAccess)).andExpect(status().isForbidden());
+		mvc.perform(delete(location).with(csrf())).andExpect(status().isUnauthorized());
+
+		mvc.perform(get(location).cookie(access)).andExpect(status().isOk());
+		assertThat(recipes.findAll()).allMatch(r -> r.getDeletedAt() == null);
+	}
+
+	@Test
+	void deletingAnUnknownOrAlreadyDeletedRecipeIsNotFound() throws Exception {
+		String location = publish(validJson(), PNG).andExpect(status().isCreated()).andReturn().getResponse()
+				.getHeader("Location");
+
+		mvc.perform(delete("/api/recipes/999999").with(csrf()).cookie(access)).andExpect(status().isNotFound());
+		mvc.perform(delete(location).with(csrf()).cookie(access)).andExpect(status().isNoContent());
+		mvc.perform(delete(location).with(csrf()).cookie(access)).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void deletingNeedsTheCsrfToken() throws Exception {
+		String location = publish(validJson(), PNG).andExpect(status().isCreated()).andReturn().getResponse()
+				.getHeader("Location");
+
+		mvc.perform(delete(location).cookie(access)).andExpect(status().isForbidden());
+		mvc.perform(get(location).cookie(access)).andExpect(status().isOk());
+	}
+
+	@Test
 	void theCatalogListsTheNinePreparationTypes() throws Exception {
 		mvc.perform(get("/api/catalog").cookie(access)).andExpect(status().isOk())
 				.andExpect(jsonPath("$.preparationTypes.length()").value(9))
@@ -536,13 +597,13 @@ class RecipeTests {
 	private org.springframework.transaction.support.TransactionTemplate transaction;
 
 	private java.util.List<String> recipeAllergens(Long id) {
-		return transaction.execute(status -> recipes.findWithDetailsById(id).orElseThrow().allergens().stream()
+		return transaction.execute(status -> recipes.findWithDetailsByIdAndDeletedAtIsNull(id).orElseThrow().allergens().stream()
 				.map(a -> a.getName()).sorted().toList());
 	}
 
 	private void removeLine(Long id, String ingredient) {
 		transaction.executeWithoutResult(status -> {
-			var recipe = recipes.findWithDetailsById(id).orElseThrow();
+			var recipe = recipes.findWithDetailsByIdAndDeletedAtIsNull(id).orElseThrow();
 			recipe.getIngredients().removeIf(line -> line.getIngredient().getName().equals(ingredient));
 		});
 	}

@@ -39,7 +39,7 @@
       </button>
       <app-change-password />
     } @else {
-      <app-profile-recipes [username]="current.username" [own]="true" />
+      <app-profile-recipes [username]="current.username" [own]="true" (deleted)="recipeDeleted()" />
     }
   </app-profile-layout>
 } @else if (failed()) {

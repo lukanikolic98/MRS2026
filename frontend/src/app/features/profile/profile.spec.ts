@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 
 import { Profile } from './profile';
 
@@ -109,6 +111,33 @@ describe('Profile', () => {
 
     expect(element.querySelector('app-change-password')).toBeNull();
     expect(element.querySelector('app-profile-recipes')).not.toBeNull();
+  });
+
+  it('should show one recipe less in the profile after a recipe is deleted', async () => {
+    const pancakes = {
+      id: 4,
+      title: 'Pancakes',
+      mealType: { id: 1, name: 'Breakfast' },
+      dishType: { id: 2, name: 'Pancakes' },
+      dietTypes: [],
+      servings: 4,
+      totalTimeSeconds: 1800,
+      mainPhoto: '/api/images/p.png',
+      createdAt: '2026-12-17T10:00:00Z',
+    };
+    await show(FULL, [pancakes]);
+    expect(element.querySelector('dl')?.textContent).toContain('3');
+    vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(true),
+    } as never);
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Delete Pancakes"]')!.click();
+    http.expectOne('/api/recipes/4').flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+
+    expect(element.querySelector('dl')?.textContent).toContain('2');
+    expect(element.querySelector('dl')?.textContent).not.toContain('3');
+    expect(element.querySelector('.recipe')).toBeNull();
   });
 
   it('should keep the profile on the left and the recipes in the middle', async () => {

@@ -7,9 +7,11 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -56,6 +58,16 @@ public class RecipeController {
 		List<MultipartFile> extraPhotos = request.getFiles("extraPhotos");
 		RecipeResponse created = recipeService.create(userId, recipe, photo, extraPhotos, stepPhotos);
 		return ResponseEntity.created(URI.create("/api/recipes/" + created.id())).body(created);
+	}
+
+	/** Deletes a recipe. Only its author can. */
+	@DeleteMapping("/{id}")
+	public ResponseEntity<Void> delete(@AuthenticationPrincipal Long userId, @PathVariable Long id) {
+		return switch (recipeService.delete(userId, id)) {
+			case DELETED -> ResponseEntity.noContent().build();
+			case NOT_FOUND -> ResponseEntity.notFound().build();
+			case NOT_THE_AUTHOR -> ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+		};
 	}
 
 	@GetMapping("/{id}")

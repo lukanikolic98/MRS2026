@@ -139,13 +139,33 @@ public class RecipeService {
 	@Transactional(readOnly = true)
 	public Optional<List<RecipeSummary>> findByAuthor(String username) {
 		return users.findByUsernameIgnoreCase(username).filter(User::isEnabled)
-				.map(author -> recipes.findByAuthorOrderByCreatedAtDescIdDesc(author).stream()
+				.map(author -> recipes.findByAuthorAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(author).stream()
 						.map(RecipeSummary::from).toList());
 	}
 
 	@Transactional(readOnly = true)
 	public Optional<RecipeResponse> find(Long id) {
-		return recipes.findWithDetailsById(id).map(RecipeResponse::from);
+		return recipes.findWithDetailsByIdAndDeletedAtIsNull(id).map(RecipeResponse::from);
+	}
+
+	public enum DeleteOutcome { DELETED, NOT_FOUND, NOT_THE_AUTHOR }
+
+	/**
+	 * Deletes a recipe for its author. The recipe is only marked as deleted, so everything that was
+	 * saved with it stays, but it disappears from the profile and cannot be opened any more.
+	 */
+	@Transactional
+	public DeleteOutcome delete(Long userId, Long recipeId) {
+		Optional<Recipe> found = recipes.findById(recipeId).filter(recipe -> recipe.getDeletedAt() == null);
+		if (found.isEmpty()) {
+			return DeleteOutcome.NOT_FOUND;
+		}
+		Recipe recipe = found.get();
+		if (!recipe.getAuthor().getId().equals(userId)) {
+			return DeleteOutcome.NOT_THE_AUTHOR;
+		}
+		recipe.setDeletedAt(java.time.Instant.now());
+		return DeleteOutcome.DELETED;
 	}
 
 	private void addIngredients(Recipe recipe, List<RecipeIngredientRequest> lines) {

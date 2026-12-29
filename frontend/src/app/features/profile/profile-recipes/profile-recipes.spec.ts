@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 
 import { RecipeSummary } from '../../recipes/recipe.service';
 import { ProfileRecipes } from './profile-recipes';
@@ -66,8 +68,81 @@ describe('ProfileRecipes', () => {
       'Edit Bread',
       'Delete Bread',
     ]);
-    // Editing and deleting come later, so for now the buttons cannot be used.
-    expect(buttons.every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+    // Editing comes later, so for now only that button cannot be used.
+    expect(buttons.map((b) => b.getAttribute('aria-disabled') === 'true')).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  const answer = (confirmed: boolean | undefined) =>
+    vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(confirmed),
+    } as never);
+
+  const deleteButton = (title: string) =>
+    element.querySelector<HTMLButtonElement>(`button[aria-label="Delete ${title}"]`)!;
+
+  it('should delete a recipe after the author confirms and tell the page', async () => {
+    fixture.componentRef.setInput('own', true);
+    const deleted: number[] = [];
+    fixture.componentInstance.deleted.subscribe((id) => deleted.push(id));
+    await show([recipe(4, 'Pancakes'), recipe(3, 'Bread')]);
+    const dialog = answer(true);
+
+    deleteButton('Pancakes').click();
+    expect(dialog).toHaveBeenCalledWith(expect.anything(), { data: { title: 'Pancakes' } });
+    http.expectOne({ method: 'DELETE', url: '/api/recipes/4' }).flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+    await fixture.whenStable();
+
+    expect(Array.from(element.querySelectorAll('.title'), (t) => t.textContent)).toEqual(['Bread']);
+    expect(deleted).toEqual([4]);
+  });
+
+  it('should keep the recipe when the author cancels', async () => {
+    fixture.componentRef.setInput('own', true);
+    await show([recipe(4, 'Pancakes')]);
+    answer(false);
+
+    deleteButton('Pancakes').click();
+    await fixture.whenStable();
+
+    http.expectNone('/api/recipes/4');
+    expect(element.querySelectorAll('.recipe').length).toBe(1);
+  });
+
+  it('should keep the recipe and say so when it cannot be deleted', async () => {
+    fixture.componentRef.setInput('own', true);
+    await show([recipe(4, 'Pancakes')]);
+    answer(true);
+
+    deleteButton('Pancakes').click();
+    http.expectOne('/api/recipes/4').flush(null, { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+
+    expect(element.querySelectorAll('.recipe').length).toBe(1);
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      "We couldn't delete Pancakes",
+    );
+    expect(deleteButton('Pancakes').disabled).toBe(false);
+  });
+
+  it('should treat a recipe that is already gone as deleted', async () => {
+    fixture.componentRef.setInput('own', true);
+    await show([recipe(4, 'Pancakes')]);
+    answer(true);
+
+    deleteButton('Pancakes').click();
+    http.expectOne('/api/recipes/4').flush(null, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+
+    expect(element.querySelector('.recipe')).toBeNull();
+    expect(element.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('should offer to add a recipe even when I have none', async () => {
