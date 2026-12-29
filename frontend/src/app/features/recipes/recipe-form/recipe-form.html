@@ -237,6 +237,36 @@
               @if (step.durationError) {
                 <p class="failure" role="alert">{{ step.durationError }}</p>
               }
+              <div class="step-photos">
+                @for (photo of step.photos; track photo.url; let p = $index) {
+                  <div class="thumb">
+                    <img [src]="photo.url" [alt]="'Photo ' + (p + 1) + ' of step ' + (i + 1)" />
+                    <button
+                      matIconButton
+                      type="button"
+                      [attr.aria-label]="'Remove photo ' + (p + 1) + ' of step ' + (i + 1)"
+                      (click)="removeStepPhoto(i, p)"
+                    >
+                      <mat-icon aria-hidden="true">close</mat-icon>
+                    </button>
+                  </div>
+                }
+                <input
+                  #stepFile
+                  class="file"
+                  type="file"
+                  multiple
+                  [accept]="accept"
+                  [attr.aria-label]="'Choose photos for step ' + (i + 1)"
+                  (change)="chooseStepPhotos(i, $event)"
+                />
+                <button matButton="outlined" type="button" (click)="stepFile.click()">
+                  <mat-icon aria-hidden="true">add_a_photo</mat-icon>Add photos
+                </button>
+              </div>
+              @if (step.photoError) {
+                <p class="failure" role="alert">{{ step.photoError }}</p>
+              }
             </div>
           }
           <button matButton="outlined" type="button" class="add-step" (click)="addStep()">

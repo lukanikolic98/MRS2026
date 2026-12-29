@@ -1,8 +1,10 @@
 package com.whatscooking.service;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -37,6 +39,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class RecipeService {
 	private static final long MAX_TOTAL_SECONDS = 2_592_000;
+	private static final int MAX_STEP_PHOTOS = 10;
 
 
 	private final RecipeRepository recipes;
@@ -53,7 +56,8 @@ public class RecipeService {
 	 * the profile does not touch recipes that are already published.
 	 */
 	@Transactional
-	public RecipeResponse create(Long authorId, CreateRecipeRequest request, MultipartFile photo) {
+	public RecipeResponse create(Long authorId, CreateRecipeRequest request, MultipartFile photo,
+			Map<Integer, List<MultipartFile>> stepPhotos) {
 		User author = users.findById(authorId).filter(User::isEnabled).orElseThrow(InvalidCredentialsException::new);
 		Recipe recipe = new Recipe();
 		recipe.setAuthor(author);
@@ -80,22 +84,46 @@ public class RecipeService {
 		if (photo == null || photo.isEmpty()) {
 			throw new InvalidInputException("photo", "Choose a photo");
 		}
-		// The photo is stored last, after everything else is known to be valid.
-		String stored;
+		Map<Integer, List<MultipartFile>> photosOfSteps = stepPhotos == null ? Map.of() : stepPhotos;
+		checkStepPhotos(recipe, photosOfSteps);
+		// The photos are stored last, after everything else is known to be valid. If anything goes
+		// wrong from here on, the files stored so far are removed again.
+		List<String> stored = new ArrayList<>();
 		try {
-			stored = imageStorage.store(photo);
-		}
-		catch (InvalidImageException exception) {
-			throw new InvalidInputException("photo", exception.getMessage());
-		}
-		recipe.setMainPhoto(imageStorage.urlOf(stored));
-		try {
+			recipe.setMainPhoto(store(photo, "photo", stored));
+			photosOfSteps.forEach((index, files) -> files.stream().filter(file -> !file.isEmpty()).forEach(
+					file -> recipe.getSteps().stream().filter(step -> step.getPosition() == index + 1).findFirst()
+							.orElseThrow().getPhotos().add(store(file, "stepPhotos[" + index + "]", stored))));
 			return RecipeResponse.from(recipes.save(recipe));
 		}
 		catch (RuntimeException exception) {
-			imageStorage.delete(recipe.getMainPhoto());
+			stored.forEach(imageStorage::delete);
 			throw exception;
 		}
+	}
+
+	private String store(MultipartFile file, String field, List<String> stored) {
+		try {
+			String url = imageStorage.urlOf(imageStorage.store(file));
+			stored.add(url);
+			return url;
+		}
+		catch (InvalidImageException exception) {
+			throw new InvalidInputException(field, exception.getMessage());
+		}
+	}
+
+	/** Photos can only belong to steps of this recipe, and each step has a limit. */
+	private void checkStepPhotos(Recipe recipe, Map<Integer, List<MultipartFile>> stepPhotos) {
+		stepPhotos.forEach((index, files) -> {
+			String field = "stepPhotos[" + index + "]";
+			if (index >= recipe.getSteps().size()) {
+				throw new InvalidInputException(field, "There is no such step");
+			}
+			if (files.stream().filter(file -> !file.isEmpty()).count() > MAX_STEP_PHOTOS) {
+				throw new InvalidInputException(field, "Use at most " + MAX_STEP_PHOTOS + " photos per step");
+			}
+		});
 	}
 
 	@Transactional(readOnly = true)

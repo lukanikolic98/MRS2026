@@ -71,6 +71,19 @@
                 </span>
               </div>
               <p class="step-text">{{ step.text }}</p>
+              @if (step.photos.length) {
+                <div class="step-photos">
+                  @for (photo of step.photos; track photo; let p = $index) {
+                    <a [href]="photo" target="_blank" rel="noopener">
+                      <img
+                        [src]="photo"
+                        [alt]="'Photo ' + (p + 1) + ' of step ' + step.position"
+                        loading="lazy"
+                      />
+                    </a>
+                  }
+                </div>
+              }
             </li>
           }
         </ol>

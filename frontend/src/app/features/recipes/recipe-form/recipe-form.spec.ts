@@ -84,7 +84,7 @@ describe('RecipeForm', () => {
   const png = (size = 10) => new File([new Uint8Array(size)], 'dish.png', { type: 'image/png' });
 
   async function choosePhoto(file: File) {
-    const input = element.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const input = element.querySelector<HTMLInputElement>('.photo input[type="file"]')!;
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     input.dispatchEvent(new Event('change'));
     await fixture.whenStable();
@@ -169,7 +169,7 @@ describe('RecipeForm', () => {
     const component = fixture.componentInstance;
     component['addStep']();
     const steps = form().controls.steps;
-    steps.at(steps.length - 1).setValue({ title, text, preparationType: type, hours, minutes });
+    steps.at(steps.length - 1).patchValue({ title, text, preparationType: type, hours, minutes });
     return fixture.whenStable();
   }
 
@@ -201,6 +201,104 @@ describe('RecipeForm', () => {
     expect(stepTexts()).toEqual(['Bake', 'Rest']);
   });
 
+  async function chooseStepPhotos(step: number, files: File[]) {
+    const input = element.querySelectorAll<HTMLInputElement>('.step input[type="file"]')[step];
+    Object.defineProperty(input, 'files', { value: files, configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+  }
+
+  const stepImages = (step: number) =>
+    Array.from(element.querySelectorAll('.step')[step].querySelectorAll('.thumb img'));
+
+  it('should add several photos to a step and remove one of them', async () => {
+    await addStep('Mix', 'NO_HEAT');
+    await addStep('Rest', 'NO_HEAT');
+
+    await chooseStepPhotos(0, [png(), png(20)]);
+    expect(stepImages(0).length).toBe(2);
+    expect(stepImages(1).length).toBe(0);
+
+    await chooseStepPhotos(0, [png(30)]);
+    expect(stepImages(0).length).toBe(3);
+
+    element
+      .querySelector<HTMLButtonElement>('button[aria-label="Remove photo 2 of step 1"]')!
+      .click();
+    await fixture.whenStable();
+    expect(stepImages(0).length).toBe(2);
+    expect(URL.revokeObjectURL).toHaveBeenCalled();
+  });
+
+  it('should refuse step photos that are not images or are too large', async () => {
+    await addStep('Mix', 'NO_HEAT');
+
+    await chooseStepPhotos(0, [new File(['x'], 'notes.txt', { type: 'text/plain' })]);
+    expect(element.textContent).toContain('PNG, JPEG, WebP or GIF');
+
+    await chooseStepPhotos(0, [png(3 * 1024 * 1024)]);
+    expect(element.textContent).toContain('too large');
+    expect(stepImages(0).length).toBe(0);
+  });
+
+  it('should allow at most 10 photos for a step', async () => {
+    await addStep('Mix', 'NO_HEAT');
+
+    await chooseStepPhotos(
+      0,
+      Array.from({ length: 12 }, () => png()),
+    );
+
+    expect(stepImages(0).length).toBe(10);
+    expect(element.textContent).toContain('Use at most 10 photos per step');
+  });
+
+  it('should keep the photos with their step when the steps are reordered', async () => {
+    await addStep('Mix', 'NO_HEAT');
+    await addStep('Rest', 'NO_HEAT');
+    await chooseStepPhotos(0, [png(), png(20)]);
+
+    fixture.componentInstance['moveStep'](0, 1);
+    await fixture.whenStable();
+
+    expect(stepTexts()).toEqual(['Rest', 'Mix']);
+    expect(stepImages(0).length).toBe(0);
+    expect(stepImages(1).length).toBe(2);
+  });
+
+  it('should send the photos of each step with the step they belong to', async () => {
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    await fillValid();
+    await addStep('Mix', 'NO_HEAT');
+    await addStep('Rest', 'NO_HEAT');
+    await chooseStepPhotos(1, [png(), png(20)]);
+    await submit();
+
+    const request = http.expectOne('/api/recipes');
+    const body = request.request.body as FormData;
+    expect(body.getAll('stepPhotos[0]').length).toBe(0);
+    expect(body.getAll('stepPhotos[1]').length).toBe(2);
+    expect(body.getAll('stepPhotos[1]')[0]).toBeInstanceOf(File);
+    request.flush({ id: 9 });
+  });
+
+  it('should show a step photo error that comes from the server', async () => {
+    await fillValid();
+    await addStep('Mix', 'NO_HEAT');
+    await chooseStepPhotos(0, [png()]);
+    await submit();
+
+    http
+      .expectOne('/api/recipes')
+      .flush(
+        { errors: { 'stepPhotos[0]': 'Use a PNG, JPEG, WebP or GIF image' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain('Use a PNG, JPEG, WebP or GIF image');
+  });
+
   it('should keep what was typed in a step when the steps are reordered', async () => {
     await addStep('Mix', 'NO_HEAT', 0, 0, 'Dough');
     await addStep('Bake', 'BAKING', 1, 5);
@@ -210,6 +308,7 @@ describe('RecipeForm', () => {
 
     const first = form().controls.steps.at(0).getRawValue();
     expect(first).toEqual({
+      photos: [],
       title: '',
       text: 'Bake',
       preparationType: 'BAKING',

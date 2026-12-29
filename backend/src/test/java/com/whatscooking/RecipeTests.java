@@ -312,6 +312,63 @@ class RecipeTests {
 	}
 
 	@Test
+	void savesPhotosWithTheirSteps() throws Exception {
+		String steps = "[%s,%s,%s]".formatted(step("A", "Mix.", "NO_HEAT", null), step("B", "Rest.", "NO_HEAT", null),
+				step("C", "Bake.", "BAKING", 600));
+
+		String location = publishWithStepPhotos(withSteps(steps), java.util.Map.of(0, 2, 2, 1))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.steps[0].photos.length()").value(2))
+				.andExpect(jsonPath("$.steps[0].photos[0]").value(org.hamcrest.Matchers.startsWith("/api/images/")))
+				.andExpect(jsonPath("$.steps[1].photos").isEmpty())
+				.andExpect(jsonPath("$.steps[2].photos.length()").value(1)).andReturn().getResponse()
+				.getHeader("Location");
+
+		// Opening the recipe again gives the same photos, each one once and in the same order.
+		String body = mvc.perform(get(location).cookie(access)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.steps[0].photos.length()").value(2))
+				.andExpect(jsonPath("$.steps[2].photos.length()").value(1)).andReturn().getResponse()
+				.getContentAsString();
+		String first = com.jayway.jsonpath.JsonPath.read(body, "$.steps[0].photos[0]");
+		mvc.perform(get(first)).andExpect(status().isOk()).andExpect(content().contentType("image/png"));
+		try (var files = Files.list(uploads)) {
+			assertThat(files.count()).isEqualTo(4);
+		}
+	}
+
+	@Test
+	void aStepPhotoThatIsNotAnImageStopsThePublishingAndLeavesNoFiles() throws Exception {
+		var request = multipart("/api/recipes")
+				.file(recipePart(withSteps("[" + step("A", "Mix.", "NO_HEAT", null) + "]")))
+				.file(photoPart(PNG))
+				.file(new MockMultipartFile("stepPhotos[0]", "a.png", "image/png", PNG))
+				.file(new MockMultipartFile("stepPhotos[0]", "notes.png", "image/png", "not an image".getBytes()))
+				.with(csrf()).cookie(access);
+
+		mvc.perform(request).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['stepPhotos[0]']").value("Use a PNG, JPEG, WebP or GIF image"));
+
+		assertThat(recipes.count()).isZero();
+		try (var files = Files.list(uploads)) {
+			assertThat(files.count()).isZero();
+		}
+	}
+
+	@Test
+	void refusesPhotosForAStepThatDoesNotExistOrTooManyPhotos() throws Exception {
+		String one = withSteps("[" + step("A", "Mix.", "NO_HEAT", null) + "]");
+		publishWithStepPhotos(one, java.util.Map.of(1, 1)).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['stepPhotos[1]']").value("There is no such step"));
+		publishWithStepPhotos(one, java.util.Map.of(0, 11)).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['stepPhotos[0]']").value("Use at most 10 photos per step"));
+		publishWithStepPhotos(one, java.util.Map.of(0, 10)).andExpect(status().isCreated());
+		assertThat(recipes.count()).isEqualTo(1);
+		try (var files = Files.list(uploads)) {
+			assertThat(files.count()).isEqualTo(11);
+		}
+	}
+
+	@Test
 	void theCatalogListsTheNinePreparationTypes() throws Exception {
 		mvc.perform(get("/api/catalog").cookie(access)).andExpect(status().isOk())
 				.andExpect(jsonPath("$.preparationTypes.length()").value(9))
@@ -415,6 +472,19 @@ class RecipeTests {
 		if (photo != null) {
 			request.file(photoPart(photo));
 		}
+		return mvc.perform(request);
+	}
+
+	/** Publishes with a main photo and the given number of photos for each step (by index). */
+	private ResultActions publishWithStepPhotos(String json, java.util.Map<Integer, Integer> photosPerStep)
+			throws Exception {
+		var request = multipart("/api/recipes").file(recipePart(json)).file(photoPart(PNG)).with(csrf())
+				.cookie(access);
+		photosPerStep.forEach((step, count) -> {
+			for (int i = 0; i < count; i++) {
+				request.file(new MockMultipartFile("stepPhotos[" + step + "]", "step.png", "image/png", PNG));
+			}
+		});
 		return mvc.perform(request);
 	}
 
