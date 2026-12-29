@@ -7,6 +7,7 @@ import {
   OnInit,
   computed,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -24,17 +25,19 @@ import {
 } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { Observable, finalize, forkJoin } from 'rxjs';
 
 import { Catalog, CatalogIngredient, CatalogService } from '../../catalog/catalog.service';
 import { ProfileService } from '../../profile/profile.service';
-import { RecipeService } from '../recipe.service';
+import { Recipe, RecipeService } from '../recipe.service';
+import { SaveRecipeDialog } from '../save-recipe-dialog/save-recipe-dialog';
 
 const MAX_TOTAL_SECONDS = 2_592_000;
 const PHOTO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
@@ -46,9 +49,12 @@ type IngredientRow = FormGroup<{
   unitId: FormControl<number | null>;
 }>;
 
-/** A photo chosen for a step, with the address its preview is shown from. */
+/**
+ * A photo of a step or of the recipe, with the address it is shown from. A photo that was chosen
+ * just now has its file. One the recipe already had (when editing) has none, only its address.
+ */
 interface ChosenPhoto {
-  file: File;
+  file: File | null;
   url: string;
 }
 
@@ -110,7 +116,12 @@ const MESSAGES: Record<Field, Record<string, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RecipeForm implements OnInit, OnDestroy {
+  /** The id of the recipe that is edited. Not set when a new recipe is made. */
+  readonly id = input<string>();
+  protected readonly editing = computed(() => this.id() !== undefined);
+
   private readonly recipes = inject(RecipeService);
+  private readonly dialog = inject(MatDialog);
   private readonly catalogs = inject(CatalogService);
   private readonly profiles = inject(ProfileService);
   private readonly router = inject(Router);
@@ -139,6 +150,8 @@ export class RecipeForm implements OnInit, OnDestroy {
 
   protected readonly catalog = signal<Catalog | null>(null);
   protected readonly loadFailed = signal(false);
+  /** Set when the recipe that should be edited is not there or is not mine. */
+  protected readonly cannotEdit = signal<'missing' | 'not-mine' | null>(null);
   /** The region the recipe will be published with. */
   protected readonly region = signal<string | null>(null);
   protected readonly photo = signal<File | null>(null);
@@ -302,62 +315,157 @@ export class RecipeForm implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.load();
-    this.profiles.myProfile().subscribe({
-      next: (profile) => this.region.set(profile.region),
-      error: () => undefined,
-    });
+    if (!this.editing()) {
+      this.profiles.myProfile().subscribe({
+        next: (profile) => this.region.set(profile.region),
+        error: () => undefined,
+      });
+    }
   }
 
   ngOnDestroy(): void {
     this.dropPreview();
-    this.extraPhotos().forEach((photo) => URL.revokeObjectURL(photo.url));
+    this.extraPhotos().forEach((photo) => this.release(photo.url));
     this.form.controls.steps.controls.forEach((row) =>
-      row.controls.photos.value.forEach((photo) => URL.revokeObjectURL(photo.url)),
+      row.controls.photos.value.forEach((photo) => this.release(photo.url)),
     );
+  }
+
+  /** Previews made from chosen files are given back. Addresses from the server are left alone. */
+  private release(url: string): void {
+    if (url.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
   }
 
   protected load(): void {
     this.loadFailed.set(false);
-    this.catalogs.catalog().subscribe({
-      next: (catalog) => this.catalog.set(catalog),
-      error: () => this.loadFailed.set(true),
+    const id = this.id();
+    if (id === undefined) {
+      this.catalogs.catalog().subscribe({
+        next: (catalog) => this.catalog.set(catalog),
+        error: () => this.loadFailed.set(true),
+      });
+      return;
+    }
+    // Editing needs the recipe, the options and who I am, and the form shows up only when it has all.
+    forkJoin([
+      this.catalogs.catalog(),
+      this.recipes.recipe(id),
+      this.profiles.myProfile(),
+    ]).subscribe({
+      next: ([catalog, recipe, me]) => {
+        if (recipe.author !== me.username) {
+          this.cannotEdit.set('not-mine');
+          return;
+        }
+        this.fillFrom(recipe, catalog);
+        this.region.set(recipe.region);
+        this.catalog.set(catalog);
+      },
+      error: (error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 404) {
+          this.cannotEdit.set('missing');
+        } else {
+          this.loadFailed.set(true);
+        }
+      },
     });
+  }
+
+  /** Opens the form with what the recipe has now. */
+  private fillFrom(recipe: Recipe, catalog: Catalog): void {
+    const controls = this.form.controls;
+    controls.title.setValue(recipe.title);
+    controls.mealTypeId.setValue(recipe.mealType.id);
+    controls.dishTypeId.setValue(recipe.dishType.id);
+    controls.dietTypeIds.setValue(recipe.dietTypes.map((type) => type.id));
+    controls.servings.setValue(recipe.servings);
+    controls.story.setValue(recipe.story ?? '');
+    // Before the steps are added, so that the typed time is not lost when the steps take it over.
+    controls.hours.setValue(Math.floor(recipe.totalTimeSeconds / 3600));
+    controls.minutes.setValue(Math.floor((recipe.totalTimeSeconds % 3600) / 60));
+    for (const line of recipe.ingredients) {
+      const ingredient = catalog.ingredients.find((i) => i.id === line.ingredientId);
+      if (ingredient) {
+        controls.ingredients.push(this.ingredientRow(ingredient, line.quantity, line.unit.id));
+      }
+    }
+    for (const step of recipe.steps) {
+      const seconds = step.durationSeconds ?? 0;
+      controls.steps.push(
+        this.stepRow({
+          title: step.title ?? '',
+          text: step.text,
+          preparationType: step.preparationType.code,
+          hours: Math.floor(seconds / 3600),
+          minutes: Math.floor((seconds % 3600) / 60),
+          photos: step.photos.map((url) => ({ file: null, url })),
+        }),
+      );
+    }
+    this.extraPhotos.set(recipe.photos.map((url) => ({ file: null, url })));
+    this.preview.set(recipe.mainPhoto);
   }
 
   protected addIngredient(event: MatAutocompleteSelectedEvent): void {
     const ingredient = event.option.value as CatalogIngredient;
-    this.form.controls.ingredients.push(
-      this.formBuilder.group({
-        ingredient: this.formBuilder.control(ingredient),
-        quantity: this.formBuilder.control<number | null>(null, [
-          ...(ingredient.quantityOptional ? [] : [Validators.required]),
-          Validators.min(0.001),
-          Validators.max(100000),
-        ]),
-        unitId: this.formBuilder.control<number | null>(ingredient.unit.id, Validators.required),
-      }),
-    );
+    this.form.controls.ingredients.push(this.ingredientRow(ingredient, null, ingredient.unit.id));
     this.search.setValue('');
   }
 
+  private ingredientRow(
+    ingredient: CatalogIngredient,
+    quantity: number | null,
+    unitId: number,
+  ): IngredientRow {
+    return this.formBuilder.group({
+      ingredient: this.formBuilder.control(ingredient),
+      quantity: this.formBuilder.control<number | null>(quantity, [
+        ...(ingredient.quantityOptional ? [] : [Validators.required]),
+        Validators.min(0.001),
+        Validators.max(100000),
+      ]),
+      unitId: this.formBuilder.control<number | null>(unitId, Validators.required),
+    });
+  }
+
   protected addStep(): void {
-    const row: StepRow = this.formBuilder.group(
+    this.form.controls.steps.push(this.stepRow());
+  }
+
+  private stepRow(
+    initial: {
+      title: string;
+      text: string;
+      preparationType: string;
+      hours: number;
+      minutes: number;
+      photos: ChosenPhoto[];
+    } = { title: '', text: '', preparationType: '', hours: 0, minutes: 0, photos: [] },
+  ): StepRow {
+    return this.formBuilder.group(
       {
-        photos: this.formBuilder.control<ChosenPhoto[]>([]),
-        title: ['', Validators.maxLength(150)],
-        text: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(2000)]],
-        preparationType: this.formBuilder.control<string | null>(null, Validators.required),
-        hours: this.formBuilder.control<number | null>(0),
-        minutes: this.formBuilder.control<number | null>(0),
+        photos: this.formBuilder.control<ChosenPhoto[]>(initial.photos),
+        title: [initial.title, Validators.maxLength(150)],
+        text: [
+          initial.text,
+          [Validators.required, Validators.pattern(/\S/), Validators.maxLength(2000)],
+        ],
+        preparationType: this.formBuilder.control<string | null>(
+          initial.preparationType || null,
+          Validators.required,
+        ),
+        hours: this.formBuilder.control<number | null>(initial.hours),
+        minutes: this.formBuilder.control<number | null>(initial.minutes),
       },
       { validators: (group) => this.durationErrors(group as StepRow) },
     );
-    this.form.controls.steps.push(row);
   }
 
   protected removeStep(index: number): void {
     const steps = this.form.controls.steps;
-    steps.at(index).controls.photos.value.forEach((photo) => URL.revokeObjectURL(photo.url));
+    steps.at(index).controls.photos.value.forEach((photo) => this.release(photo.url));
     steps.removeAt(index);
   }
 
@@ -383,7 +491,7 @@ export class RecipeForm implements OnInit, OnDestroy {
 
   protected removeExtraPhoto(index: number): void {
     const photos = [...this.extraPhotos()];
-    URL.revokeObjectURL(photos.splice(index, 1)[0].url);
+    this.release(photos.splice(index, 1)[0].url);
     this.extraPhotos.set(photos);
     this.extraPhotosError.set('');
   }
@@ -414,7 +522,7 @@ export class RecipeForm implements OnInit, OnDestroy {
     const row = this.form.controls.steps.at(index);
     const photos = [...row.controls.photos.value];
     const [removed] = photos.splice(photoIndex, 1);
-    URL.revokeObjectURL(removed.url);
+    this.release(removed.url);
     row.controls.photos.setValue(photos);
     this.setStepPhotoError(row, '');
   }
@@ -504,48 +612,74 @@ export class RecipeForm implements OnInit, OnDestroy {
     this.submitted.set(true);
     this.failure.set('');
     const total = this.totalSeconds();
+    // The cover is there when one was chosen, or when the recipe being edited still has its own.
     const photo = this.photo();
-    if (!photo) {
+    const hasCover = !!photo || !!this.preview();
+    if (!hasCover) {
       this.photoError.set('Choose a cover photo');
     }
     this.form.markAllAsTouched();
-    if (this.form.invalid || total === null || total < 60 || total > MAX_TOTAL_SECONDS || !photo) {
+    if (
+      this.form.invalid ||
+      total === null ||
+      total < 60 ||
+      total > MAX_TOTAL_SECONDS ||
+      !hasCover
+    ) {
       return;
     }
     const value = this.form.getRawValue();
     const steps = this.form.controls.steps.controls.map((row) => this.stepSeconds(row));
-    this.submitting.set(true);
-    this.recipes
-      .create(
-        {
-          title: value.title.trim(),
-          mealTypeId: value.mealTypeId!,
-          dishTypeId: value.dishTypeId!,
-          dietTypeIds: value.dietTypeIds,
-          servings: value.servings!,
-          totalTimeSeconds: total,
-          ingredients: value.ingredients.map((row) => ({
-            ingredientId: row.ingredient.id,
-            quantity: row.quantity,
-            unitId: row.unitId!,
-          })),
-          story: value.story.trim() || null,
-          steps: value.steps.map((step, i) => ({
-            title: step.title.trim() || null,
-            text: step.text.trim(),
-            preparationType: step.preparationType!,
-            durationSeconds: steps[i] || null,
-          })),
-        },
-        photo,
-        value.steps.map((step) => step.photos.map((p) => p.file)),
-        this.extraPhotos().map((p) => p.file),
-      )
-      .pipe(finalize(() => this.submitting.set(false)))
-      .subscribe({
-        next: (recipe) => void this.router.navigate(['/recipes', recipe.id]),
-        error: (error: unknown) => this.showServerErrors(error),
+    const editing = this.editing();
+    // A photo with no file is one the recipe already has, so it is named and not sent again.
+    const kept = (photos: ChosenPhoto[]) => photos.filter((p) => !p.file).map((p) => p.url);
+    const added = (photos: ChosenPhoto[]) => photos.flatMap((p) => (p.file ? [p.file] : []));
+    const recipe = {
+      title: value.title.trim(),
+      mealTypeId: value.mealTypeId!,
+      dishTypeId: value.dishTypeId!,
+      dietTypeIds: value.dietTypeIds,
+      servings: value.servings!,
+      totalTimeSeconds: total,
+      ingredients: value.ingredients.map((row) => ({
+        ingredientId: row.ingredient.id,
+        quantity: row.quantity,
+        unitId: row.unitId!,
+      })),
+      story: value.story.trim() || null,
+      ...(editing ? { keepPhotos: kept(this.extraPhotos()) } : {}),
+      steps: value.steps.map((step, i) => ({
+        title: step.title.trim() || null,
+        text: step.text.trim(),
+        preparationType: step.preparationType!,
+        durationSeconds: steps[i] || null,
+        ...(editing ? { keepPhotos: kept(step.photos) } : {}),
+      })),
+    };
+    const stepFiles = value.steps.map((step) => added(step.photos));
+    const extraFiles = added(this.extraPhotos());
+    const id = this.id();
+    if (id === undefined) {
+      this.send(this.recipes.create(recipe, photo!, stepFiles, extraFiles));
+      return;
+    }
+    // Saving changes asks first. Cancelling leaves the form as it is.
+    this.dialog
+      .open(SaveRecipeDialog, { data: { title: value.title.trim() } })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (confirmed === true) {
+          this.send(this.recipes.update(Number(id), recipe, photo, stepFiles, extraFiles));
+        }
       });
+  }
+
+  private send(request: Observable<Recipe>): void {
+    this.submitting.set(true);
+    request.pipe(finalize(() => this.submitting.set(false))).subscribe({
+      next: (recipe) => void this.router.navigate(['/recipes', recipe.id]),
+      error: (error: unknown) => this.showServerErrors(error),
+    });
   }
 
   private showServerErrors(error: unknown): void {
@@ -607,7 +741,12 @@ export class RecipeForm implements OnInit, OnDestroy {
       shown = true;
     }
     if (!shown) {
-      this.failure.set(messages['form'] ?? "We couldn't publish the recipe. Please try again.");
+      this.failure.set(
+        messages['form'] ??
+          (this.editing()
+            ? "We couldn't save the changes. Please try again."
+            : "We couldn't publish the recipe. Please try again."),
+      );
     }
   }
 
@@ -625,7 +764,7 @@ export class RecipeForm implements OnInit, OnDestroy {
   private dropPreview(): void {
     const preview = this.preview();
     if (preview) {
-      URL.revokeObjectURL(preview);
+      this.release(preview);
     }
     this.preview.set(null);
   }

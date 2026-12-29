@@ -29,18 +29,14 @@
             </span>
           </a>
           @if (own()) {
-            <!-- Editing comes with its own story. Until then its button only shows where it will be. -->
             <div class="actions">
-              <button
+              <a
                 matIconButton
-                type="button"
-                disabled
-                disabledInteractive
-                matTooltip="Coming soon"
+                [routerLink]="['/recipes', recipe.id, 'edit']"
                 [attr.aria-label]="'Edit ' + recipe.title"
               >
                 <mat-icon aria-hidden="true">edit</mat-icon>
-              </button>
+              </a>
               <button
                 matIconButton
                 type="button"

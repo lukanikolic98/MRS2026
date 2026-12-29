@@ -17,6 +17,8 @@ export interface NewRecipe {
   steps: NewRecipeStep[];
   /** Optional. Null or left out when there is none. */
   story: string | null;
+  /** Only when editing. The additional photos of the recipe that stay. */
+  keepPhotos?: string[];
 }
 
 export interface NewRecipeStep {
@@ -26,6 +28,8 @@ export interface NewRecipeStep {
   preparationType: string;
   /** Null only for types that do not need one. */
   durationSeconds: number | null;
+  /** Only when editing. The photos of this step that stay. */
+  keepPhotos?: string[];
 }
 
 export interface RecipeStep {
@@ -102,15 +106,46 @@ export class RecipeService {
     stepPhotos: File[][] = [],
     extraPhotos: File[] = [],
   ): Observable<Recipe> {
+    return this.http.post<Recipe>(
+      '/api/recipes',
+      this.body(recipe, photo, stepPhotos, extraPhotos),
+    );
+  }
+
+  /**
+   * Saves the changes to one of my recipes. Without a new cover photo the recipe keeps its cover.
+   * The photos that stay are named in the recipe, the new ones are sent as files.
+   */
+  update(
+    id: number,
+    recipe: NewRecipe,
+    photo: File | null,
+    stepPhotos: File[][] = [],
+    extraPhotos: File[] = [],
+  ): Observable<Recipe> {
+    return this.http.put<Recipe>(
+      `/api/recipes/${id}`,
+      this.body(recipe, photo, stepPhotos, extraPhotos),
+    );
+  }
+
+  private body(
+    recipe: NewRecipe,
+    photo: File | null,
+    stepPhotos: File[][],
+    extraPhotos: File[],
+  ): FormData {
     const body = new FormData();
     body.append('recipe', new Blob([JSON.stringify(recipe)], { type: 'application/json' }));
-    body.append('photo', photo);
+    if (photo) {
+      body.append('photo', photo);
+    }
     extraPhotos.forEach((file) => body.append('extraPhotos', file));
     // The photos of the step at position i are the parts named stepPhotos[i].
     stepPhotos.forEach((files, index) =>
       files.forEach((file) => body.append(`stepPhotos[${index}]`, file)),
     );
-    return this.http.post<Recipe>('/api/recipes', body);
+    return body;
   }
 
   /** The recipes on a profile, the newest first. */

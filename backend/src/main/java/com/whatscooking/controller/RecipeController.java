@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
@@ -48,6 +49,26 @@ public class RecipeController {
 			@Valid @RequestPart("recipe") CreateRecipeRequest recipe,
 			@RequestPart(value = "photo", required = false) MultipartFile photo,
 			MultipartHttpServletRequest request) {
+		RecipeResponse created = recipeService.create(userId, recipe, photo, request.getFiles("extraPhotos"),
+				stepPhotosOf(request));
+		return ResponseEntity.created(URI.create("/api/recipes/" + created.id())).body(created);
+	}
+
+	/**
+	 * Changes a recipe. Only its author can. It takes the same parts as publishing, but the cover
+	 * photo is optional: without it the recipe keeps its cover. The photos that stay are named in
+	 * the "recipe" part, the new ones are sent as files.
+	 */
+	@PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	public RecipeResponse update(@AuthenticationPrincipal Long userId, @PathVariable Long id,
+			@Valid @RequestPart("recipe") CreateRecipeRequest recipe,
+			@RequestPart(value = "photo", required = false) MultipartFile photo,
+			MultipartHttpServletRequest request) {
+		return recipeService.update(userId, id, recipe, photo, request.getFiles("extraPhotos"),
+				stepPhotosOf(request));
+	}
+
+	private static Map<Integer, List<MultipartFile>> stepPhotosOf(MultipartHttpServletRequest request) {
 		Map<Integer, List<MultipartFile>> stepPhotos = new TreeMap<>();
 		request.getMultiFileMap().forEach((name, files) -> {
 			Matcher matcher = STEP_PHOTOS.matcher(name);
@@ -55,9 +76,7 @@ public class RecipeController {
 				stepPhotos.put(Integer.parseInt(matcher.group(1)), files);
 			}
 		});
-		List<MultipartFile> extraPhotos = request.getFiles("extraPhotos");
-		RecipeResponse created = recipeService.create(userId, recipe, photo, extraPhotos, stepPhotos);
-		return ResponseEntity.created(URI.create("/api/recipes/" + created.id())).body(created);
+		return stepPhotos;
 	}
 
 	/** Deletes a recipe. Only its author can. */

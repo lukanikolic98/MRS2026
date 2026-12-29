@@ -21,6 +21,13 @@ export const routes: Routes = [
       import('./features/recipes/recipe-form/recipe-form').then((m) => m.RecipeForm),
   },
   {
+    path: 'recipes/:id/edit',
+    title: 'Edit recipe | whatscooking',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/recipes/recipe-form/recipe-form').then((m) => m.RecipeForm),
+  },
+  {
     path: 'recipes/:id',
     title: 'Recipe | whatscooking',
     canActivate: [authGuard],

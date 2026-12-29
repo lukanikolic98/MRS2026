@@ -1,9 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { Router, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 
 import { Catalog, CatalogIngredient } from '../../catalog/catalog.service';
+import { Recipe } from '../recipe.service';
 import { RecipeForm } from './recipe-form';
 
 const GRAM = { id: 1, name: 'Gram', symbol: 'g' };
@@ -622,5 +625,304 @@ describe('RecipeForm', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('[role="alert"]')?.textContent).toContain("couldn't publish");
+  });
+});
+
+describe('RecipeForm when editing', () => {
+  let fixture: ComponentFixture<RecipeForm>;
+  let element: HTMLElement;
+  let http: HttpTestingController;
+  let router: Router;
+
+  const RECIPE: Recipe = {
+    id: 7,
+    title: 'Pancakes',
+    author: 'chef',
+    mealType: { id: 1, name: 'Breakfast' },
+    dishType: { id: 2, name: 'Pancakes' },
+    dietTypes: [
+      { id: 3, name: 'Vegetarian' },
+      { id: 4, name: 'Non-lenten' },
+    ],
+    servings: 4,
+    totalTimeSeconds: 2400,
+    mainPhoto: '/api/images/cover.png',
+    region: 'Novi Sad',
+    ingredients: [
+      { ingredientId: 10, name: 'Wheat flour', displayColor: null, quantity: 500, unit: GRAM },
+      { ingredientId: 11, name: 'Salt', displayColor: null, quantity: null, unit: PINCH },
+    ],
+    allergens: [{ id: 1, name: 'Gluten' }],
+    steps: [
+      {
+        position: 1,
+        title: 'Mix',
+        text: 'Mix everything.',
+        preparationType: { code: 'NO_HEAT', name: 'No-heat preparation', durationRequired: false },
+        durationSeconds: null,
+        photos: ['/api/images/s1.png', '/api/images/s2.png'],
+      },
+      {
+        position: 2,
+        title: null,
+        text: 'Bake it.',
+        preparationType: { code: 'BAKING', name: 'Baking', durationRequired: true },
+        durationSeconds: 2400,
+        photos: [],
+      },
+    ],
+    story: 'My story',
+    photos: ['/api/images/e1.png', '/api/images/e2.png'],
+    createdAt: '2026-12-17T10:00:00Z',
+  };
+
+  const me = (username = 'chef') => ({
+    username,
+    profileImage: null,
+    region: 'Belgrade',
+    biography: null,
+    publishedRecipes: 1,
+  });
+
+  async function open(recipe: Recipe | number = RECIPE, username = 'chef') {
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:photo'), revokeObjectURL: vi.fn() }),
+    );
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    fixture = TestBed.createComponent(RecipeForm);
+    fixture.componentRef.setInput('id', '7');
+    element = fixture.nativeElement as HTMLElement;
+    http = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+    await fixture.whenStable();
+    http.expectOne('/api/catalog').flush(CATALOG);
+    const request = http.expectOne('/api/recipes/7');
+    if (typeof recipe === 'number') {
+      request.flush(null, { status: recipe, statusText: 'Error' });
+    } else {
+      request.flush(recipe);
+    }
+    // After a failure the form no longer waits for it, so it may be cancelled already.
+    http
+      .match('/api/profile/me')
+      .forEach((profile) => !profile.cancelled && profile.flush(me(username)));
+    await fixture.whenStable();
+  }
+
+  afterEach(() => {
+    http.verify();
+    vi.unstubAllGlobals();
+  });
+
+  const form = () => fixture.componentInstance['form'];
+  const answer = (confirmed: boolean) =>
+    vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(confirmed),
+    } as never);
+
+  async function submit() {
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+  }
+
+  it('should open with the current data, ingredients and steps', async () => {
+    await open();
+
+    expect(element.querySelector('h1')?.textContent).toBe('Edit recipe');
+    expect(element.querySelector<HTMLInputElement>('input[formcontrolname="title"]')?.value).toBe(
+      'Pancakes',
+    );
+    expect(form().getRawValue()).toMatchObject({
+      title: 'Pancakes',
+      mealTypeId: 1,
+      dishTypeId: 2,
+      dietTypeIds: [3, 4],
+      servings: 4,
+      story: 'My story',
+    });
+    expect(form().controls.ingredients.controls.map((r) => r.value.quantity)).toEqual([500, null]);
+    expect(form().controls.ingredients.controls.map((r) => r.value.unitId)).toEqual([1, 2]);
+    expect(form().controls.steps.controls.map((r) => r.value.text)).toEqual([
+      'Mix everything.',
+      'Bake it.',
+    ]);
+    expect(form().controls.steps.at(1).value).toMatchObject({
+      preparationType: 'BAKING',
+      hours: 0,
+      minutes: 40,
+    });
+    expect(element.textContent).toContain('Allergens: Gluten');
+    expect(element.querySelector('.photo img')?.getAttribute('src')).toBe('/api/images/cover.png');
+    expect(element.querySelectorAll('.extra-photos img').length).toBe(2);
+    expect(element.textContent).toContain('Published with the region: Novi Sad');
+    expect(element.querySelector('button[type="submit"]')?.textContent?.trim()).toBe(
+      'Save changes',
+    );
+  });
+
+  it('should send nothing when the author cancels at the confirmation', async () => {
+    await open();
+    const dialog = answer(false);
+    form().patchValue({ title: 'Better pancakes' });
+
+    await submit();
+
+    expect(dialog).toHaveBeenCalledWith(expect.anything(), { data: { title: 'Better pancakes' } });
+    http.expectNone('/api/recipes/7');
+    expect(form().controls.title.value).toBe('Better pancakes');
+  });
+
+  it('should save the changes after the confirmation and name the photos that stay', async () => {
+    await open();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    answer(true);
+    form().patchValue({ title: ' Better pancakes ' });
+
+    await submit();
+
+    const request = http.expectOne({ method: 'PUT', url: '/api/recipes/7' });
+    const body = request.request.body as FormData;
+    // The cover and all other photos stay, so no file is sent.
+    expect(body.has('photo')).toBe(false);
+    expect(body.getAll('extraPhotos')).toEqual([]);
+    expect(body.getAll('stepPhotos[0]')).toEqual([]);
+    expect(JSON.parse(await (body.get('recipe') as Blob).text())).toEqual({
+      title: 'Better pancakes',
+      mealTypeId: 1,
+      dishTypeId: 2,
+      dietTypeIds: [3, 4],
+      servings: 4,
+      totalTimeSeconds: 2400,
+      ingredients: [
+        { ingredientId: 10, quantity: 500, unitId: 1 },
+        { ingredientId: 11, quantity: null, unitId: 2 },
+      ],
+      story: 'My story',
+      keepPhotos: ['/api/images/e1.png', '/api/images/e2.png'],
+      steps: [
+        {
+          title: 'Mix',
+          text: 'Mix everything.',
+          preparationType: 'NO_HEAT',
+          durationSeconds: null,
+          keepPhotos: ['/api/images/s1.png', '/api/images/s2.png'],
+        },
+        {
+          title: null,
+          text: 'Bake it.',
+          preparationType: 'BAKING',
+          durationSeconds: 2400,
+          keepPhotos: [],
+        },
+      ],
+    });
+    request.flush({ id: 7 });
+    await fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith(['/recipes', 7]);
+  });
+
+  it('should drop the photos that were removed and send the new ones as files', async () => {
+    await open();
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    answer(true);
+    const file = new File([new Uint8Array(10)], 'new.png', { type: 'image/png' });
+    const choose = async (selector: string, files: File[]) => {
+      const input = element.querySelector<HTMLInputElement>(selector)!;
+      Object.defineProperty(input, 'files', { value: files, configurable: true });
+      input.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+    };
+
+    element
+      .querySelector<HTMLButtonElement>('button[aria-label="Remove additional photo 1"]')!
+      .click();
+    element
+      .querySelector<HTMLButtonElement>('button[aria-label="Remove photo 1 of step 1"]')!
+      .click();
+    await fixture.whenStable();
+    await choose('input[aria-label="Choose additional photos"]', [file]);
+    await choose('input[aria-label="Choose photos for step 1"]', [file]);
+    await choose('.photo input[type="file"]', [file]);
+    await submit();
+
+    const request = http.expectOne({ method: 'PUT', url: '/api/recipes/7' });
+    const body = request.request.body as FormData;
+    const json = JSON.parse(await (body.get('recipe') as Blob).text());
+    expect(json.keepPhotos).toEqual(['/api/images/e2.png']);
+    expect(json.steps[0].keepPhotos).toEqual(['/api/images/s2.png']);
+    expect(body.getAll('extraPhotos').length).toBe(1);
+    expect(body.getAll('stepPhotos[0]').length).toBe(1);
+    expect(body.get('photo')).toBeInstanceOf(File);
+    request.flush({ id: 7 });
+  });
+
+  it('should need a new cover photo once the current one is removed', async () => {
+    await open();
+    const dialog = answer(true);
+
+    element.querySelector<HTMLButtonElement>('.photo button')!.click();
+    await fixture.whenStable();
+    await submit();
+
+    expect(element.querySelector('.photo [role="alert"]')?.textContent).toContain(
+      'Choose a cover photo',
+    );
+    expect(dialog).not.toHaveBeenCalled();
+    http.expectNone('/api/recipes/7');
+  });
+
+  it('should show what the server says when the changes are refused', async () => {
+    await open();
+    answer(true);
+    form().patchValue({ title: 'Taken' });
+
+    await submit();
+    http
+      .expectOne({ method: 'PUT', url: '/api/recipes/7' })
+      .flush(
+        { errors: { title: 'Use at most 150 characters' } },
+        { status: 400, statusText: 'Bad' },
+      );
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain('Use at most 150 characters');
+    expect(form().controls.title.errors?.['server']).toBeTruthy();
+  });
+
+  it('should say so when saving fails', async () => {
+    await open();
+    answer(true);
+
+    await submit();
+    http
+      .expectOne({ method: 'PUT', url: '/api/recipes/7' })
+      .flush(null, { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      "We couldn't save the changes",
+    );
+  });
+
+  it('should not open the form for a recipe of someone else', async () => {
+    await open(RECIPE, 'baker');
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'You can only edit your own recipes',
+    );
+    expect(element.querySelector('form')).toBeNull();
+  });
+
+  it('should say so when the recipe does not exist', async () => {
+    await open(404);
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      "This recipe doesn't exist",
+    );
+    expect(element.querySelector('form')).toBeNull();
   });
 });

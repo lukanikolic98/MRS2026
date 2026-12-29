@@ -8,9 +8,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.whatscooking.dto.CreateRecipeRequest;
 import com.whatscooking.dto.RecipeIngredientRequest;
@@ -63,6 +65,39 @@ public class RecipeService {
 		User author = users.findById(authorId).filter(User::isEnabled).orElseThrow(InvalidCredentialsException::new);
 		Recipe recipe = new Recipe();
 		recipe.setAuthor(author);
+		recipe.setRegion(author.getRegion() == null || author.getRegion().isBlank() ? null : author.getRegion().strip());
+		fill(recipe, request, Set.of(), Set.of());
+		if (photo == null || photo.isEmpty()) {
+			throw new InvalidInputException("photo", "Choose a cover photo");
+		}
+		return saveWithPhotos(recipe, photo, extraPhotos, stepPhotos);
+	}
+
+	/**
+	 * Changes a recipe for its author, with the same rules as when it was published. The cover photo
+	 * stays when no new one is sent. The other photos that stay are named in the request, the rest
+	 * are removed. The region, the author and the date of publishing do not change.
+	 */
+	@Transactional
+	public RecipeResponse update(Long userId, Long recipeId, CreateRecipeRequest request, MultipartFile photo,
+			List<MultipartFile> extraPhotos, Map<Integer, List<MultipartFile>> stepPhotos) {
+		Recipe recipe = recipes.findWithDetailsByIdAndDeletedAtIsNull(recipeId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		if (!recipe.getAuthor().getId().equals(userId)) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+		}
+		Set<String> ownExtras = new HashSet<>(recipe.getPhotos());
+		Set<String> ownStepPhotos = new HashSet<>();
+		recipe.getSteps().forEach(step -> ownStepPhotos.addAll(step.getPhotos()));
+		fill(recipe, request, ownExtras, ownStepPhotos);
+		return saveWithPhotos(recipe, photo, extraPhotos, stepPhotos);
+	}
+
+	/**
+	 * Puts the data of the request into the recipe, replacing what it had. The photos that may stay
+	 * are only the ones the recipe already has.
+	 */
+	private void fill(Recipe recipe, CreateRecipeRequest request, Set<String> ownExtras, Set<String> ownStepPhotos) {
 		recipe.setTitle(request.title().strip());
 		recipe.setMealType(mealTypes.findById(request.mealTypeId())
 				.orElseThrow(() -> new InvalidInputException("mealTypeId", "Choose a meal type")));
@@ -71,9 +106,10 @@ public class RecipeService {
 		recipe.setDietTypes(dietTypesOf(request.dietTypeIds()));
 		recipe.setServings(request.servings());
 		recipe.setTotalTimeSeconds(request.totalTimeSeconds());
-		recipe.setRegion(author.getRegion() == null || author.getRegion().isBlank() ? null : author.getRegion().strip());
+		recipe.getIngredients().clear();
 		addIngredients(recipe, request.ingredients());
-		addSteps(recipe, request.steps());
+		recipe.getSteps().clear();
+		addSteps(recipe, request.steps(), ownStepPhotos);
 		// Once the steps have times, the total time is their sum and the sent value is ignored.
 		long stepsTotal = recipe.getSteps().stream().map(RecipeStep::getDurationSeconds)
 				.filter(java.util.Objects::nonNull).mapToLong(Long::longValue).sum();
@@ -83,22 +119,42 @@ public class RecipeService {
 		if (stepsTotal > 0) {
 			recipe.setTotalTimeSeconds(stepsTotal);
 		}
-		if (photo == null || photo.isEmpty()) {
-			throw new InvalidInputException("photo", "Choose a cover photo");
-		}
-		Map<Integer, List<MultipartFile>> photosOfSteps = stepPhotos == null ? Map.of() : stepPhotos;
 		recipe.setStory(request.story() == null || request.story().isBlank() ? null : request.story().strip());
+		recipe.getPhotos().clear();
+		recipe.getPhotos().addAll(kept(request.keepPhotos(), ownExtras, "extraPhotos"));
+	}
+
+	/** The photos to keep, without repeats. Each of them has to be one the recipe has already. */
+	private List<String> kept(List<String> urls, Set<String> own, String field) {
+		Set<String> kept = new LinkedHashSet<>();
+		for (String url : urls == null ? List.<String>of() : urls) {
+			if (!own.contains(url)) {
+				throw new InvalidInputException(field, "There is no such photo");
+			}
+			kept.add(url);
+		}
+		return List.copyOf(kept);
+	}
+
+	/**
+	 * Adds the new photos to the recipe and saves it. The photos are stored last, after everything
+	 * else is known to be valid. If anything goes wrong from here on, the files stored so far are
+	 * removed again. Without a cover photo the recipe keeps the one it has.
+	 */
+	private RecipeResponse saveWithPhotos(Recipe recipe, MultipartFile photo, List<MultipartFile> extraPhotos,
+			Map<Integer, List<MultipartFile>> stepPhotos) {
+		Map<Integer, List<MultipartFile>> photosOfSteps = stepPhotos == null ? Map.of() : stepPhotos;
 		List<MultipartFile> extras = (extraPhotos == null ? List.<MultipartFile>of() : extraPhotos).stream()
 				.filter(file -> !file.isEmpty()).toList();
-		if (extras.size() > MAX_EXTRA_PHOTOS) {
+		if (recipe.getPhotos().size() + extras.size() > MAX_EXTRA_PHOTOS) {
 			throw new InvalidInputException("extraPhotos", "Use at most " + MAX_EXTRA_PHOTOS + " additional photos");
 		}
 		checkStepPhotos(recipe, photosOfSteps);
-		// The photos are stored last, after everything else is known to be valid. If anything goes
-		// wrong from here on, the files stored so far are removed again.
 		List<String> stored = new ArrayList<>();
 		try {
-			recipe.setMainPhoto(store(photo, "photo", stored));
+			if (photo != null && !photo.isEmpty()) {
+				recipe.setMainPhoto(store(photo, "photo", stored));
+			}
 			extras.forEach(file -> recipe.getPhotos().add(store(file, "extraPhotos", stored)));
 			photosOfSteps.forEach((index, files) -> files.stream().filter(file -> !file.isEmpty()).forEach(
 					file -> recipe.getSteps().stream().filter(step -> step.getPosition() == index + 1).findFirst()
@@ -129,7 +185,9 @@ public class RecipeService {
 			if (index >= recipe.getSteps().size()) {
 				throw new InvalidInputException(field, "There is no such step");
 			}
-			if (files.stream().filter(file -> !file.isEmpty()).count() > MAX_STEP_PHOTOS) {
+			int kept = recipe.getSteps().stream().filter(step -> step.getPosition() == index + 1).findFirst()
+					.map(step -> step.getPhotos().size()).orElse(0);
+			if (kept + files.stream().filter(file -> !file.isEmpty()).count() > MAX_STEP_PHOTOS) {
 				throw new InvalidInputException(field, "Use at most " + MAX_STEP_PHOTOS + " photos per step");
 			}
 		});
@@ -191,7 +249,7 @@ public class RecipeService {
 		}
 	}
 
-	private void addSteps(Recipe recipe, List<RecipeStepRequest> steps) {
+	private void addSteps(Recipe recipe, List<RecipeStepRequest> steps, Set<String> ownStepPhotos) {
 		for (int i = 0; i < (steps == null ? 0 : steps.size()); i++) {
 			RecipeStepRequest request = steps.get(i);
 			if (request.durationSeconds() == null && request.preparationType().durationRequired()) {
@@ -204,6 +262,7 @@ public class RecipeService {
 			step.setText(request.text().strip());
 			step.setPreparationType(request.preparationType());
 			step.setDurationSeconds(request.durationSeconds());
+			step.getPhotos().addAll(kept(request.keepPhotos(), ownStepPhotos, "stepPhotos[" + i + "]"));
 			recipe.getSteps().add(step);
 		}
 	}
