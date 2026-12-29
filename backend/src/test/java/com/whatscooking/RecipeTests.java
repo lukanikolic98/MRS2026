@@ -529,6 +529,181 @@ class RecipeTests {
 	}
 
 	@Test
+	void theAuthorEditsEveryPartOfARecipeAndKeepsItsRegionAndDate() throws Exception {
+		String original = withIngredients("[" + line("Milk", "250", "Milliliter") + "]")
+				.replaceFirst("}$", ",\"story\":\"Old story\",\"steps\":[" + step("A", "Mix.", "NO_HEAT", null) + "]}");
+		String body = publish(original, PNG).andExpect(status().isCreated()).andReturn().getResponse()
+				.getContentAsString();
+		long id = ((Number) com.jayway.jsonpath.JsonPath.read(body, "$.id")).longValue();
+		String createdAt = com.jayway.jsonpath.JsonPath
+				.read(mvc.perform(get("/api/recipes/" + id).cookie(access)).andReturn().getResponse().getContentAsString(), "$.createdAt");
+		String cover = com.jayway.jsonpath.JsonPath.read(body, "$.mainPhoto");
+		users.findByUsernameIgnoreCase("chef").ifPresent(chef -> {
+			chef.setRegion("Nis");
+			users.save(chef);
+		});
+
+		String edited = withIngredients("[" + line("Wheat flour", "500", "Gram") + "]")
+				.replace("Pancakes", "Better pancakes").replace("\"servings\":4", "\"servings\":6")
+				.replaceFirst("}$", ",\"story\":\"New story\",\"steps\":[" + step("B", "Bake.", "BAKING", 600) + ","
+						+ step(null, "Serve.", "NO_HEAT", null) + "]}");
+		update(id, edited, null, access).andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Better pancakes"))
+				.andExpect(jsonPath("$.servings").value(6)).andExpect(jsonPath("$.story").value("New story"))
+				.andExpect(jsonPath("$.totalTimeSeconds").value(600)).andExpect(jsonPath("$.mainPhoto").value(cover))
+				.andExpect(jsonPath("$.region").value("Belgrade")).andExpect(jsonPath("$.createdAt").value(createdAt))
+				.andExpect(jsonPath("$.ingredients.length()").value(1))
+				.andExpect(jsonPath("$.ingredients[0].name").value("Wheat flour"))
+				.andExpect(jsonPath("$.steps.length()").value(2)).andExpect(jsonPath("$.steps[0].text").value("Bake."))
+				.andExpect(jsonPath("$.steps[1].position").value(2));
+
+		mvc.perform(get("/api/recipes/" + id).cookie(access)).andExpect(jsonPath("$.title").value("Better pancakes"))
+				.andExpect(jsonPath("$.allergens[0].name").value("Gluten"));
+		assertThat(recipes.count()).isEqualTo(1);
+	}
+
+	@Test
+	void editingKeepsTheListedPhotosAddsNewOnesAndKeepsTheCoverWhenNoneIsSent() throws Exception {
+		var create = multipart("/api/recipes")
+				.file(recipePart(withSteps("[" + step("A", "Mix.", "NO_HEAT", null) + "," + step("B", "Serve.", "NO_HEAT", null) + "]")))
+				.file(photoPart(PNG)).file(new MockMultipartFile("extraPhotos", "a.png", "image/png", PNG))
+				.file(new MockMultipartFile("extraPhotos", "b.png", "image/png", PNG))
+				.file(new MockMultipartFile("stepPhotos[0]", "s1.png", "image/png", PNG))
+				.file(new MockMultipartFile("stepPhotos[0]", "s2.png", "image/png", PNG))
+				.with(csrf()).cookie(access);
+		String body = mvc.perform(create).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+		long id = ((Number) com.jayway.jsonpath.JsonPath.read(body, "$.id")).longValue();
+		String cover = com.jayway.jsonpath.JsonPath.read(body, "$.mainPhoto");
+		String extraB = com.jayway.jsonpath.JsonPath.read(body, "$.photos[1]");
+		String stepOne = com.jayway.jsonpath.JsonPath.read(body, "$.steps[0].photos[0]");
+		String stepTwo = com.jayway.jsonpath.JsonPath.read(body, "$.steps[0].photos[1]");
+
+		// The steps swap places: the kept photo goes with the step it was moved to.
+		String json = validJson().replaceFirst("}$", ",\"keepPhotos\":[\"" + extraB + "\"],\"steps\":["
+				+ step("B", "Serve.", "NO_HEAT", null) + "," + stepKeeping("A", "Mix.", stepTwo) + "]}");
+		var edit = multipart(org.springframework.http.HttpMethod.PUT, "/api/recipes/" + id).file(recipePart(json))
+				.file(new MockMultipartFile("extraPhotos", "c.png", "image/png", PNG))
+				.file(new MockMultipartFile("stepPhotos[0]", "n.png", "image/png", PNG)).with(csrf()).cookie(access);
+		String after = mvc.perform(edit).andExpect(status().isOk()).andExpect(jsonPath("$.mainPhoto").value(cover))
+				.andExpect(jsonPath("$.photos.length()").value(2)).andExpect(jsonPath("$.photos[0]").value(extraB))
+				.andExpect(jsonPath("$.steps[0].photos.length()").value(1))
+				.andExpect(jsonPath("$.steps[1].photos.length()").value(1))
+				.andExpect(jsonPath("$.steps[1].photos[0]").value(stepTwo)).andReturn().getResponse()
+				.getContentAsString();
+
+		assertThat(after).doesNotContain(stepOne);
+		// Nothing is deleted from the disk, the recipe only stops using the photos.
+		try (var files = Files.list(uploads)) {
+			assertThat(files.count()).isEqualTo(7);
+		}
+	}
+
+	@Test
+	void aNewCoverPhotoReplacesTheOldOne() throws Exception {
+		String body = publish(validJson(), PNG).andExpect(status().isCreated()).andReturn().getResponse()
+				.getContentAsString();
+		long id = ((Number) com.jayway.jsonpath.JsonPath.read(body, "$.id")).longValue();
+		String cover = com.jayway.jsonpath.JsonPath.read(body, "$.mainPhoto");
+
+		String after = update(id, validJson(), PNG, access).andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString();
+
+		assertThat((String) com.jayway.jsonpath.JsonPath.read(after, "$.mainPhoto")).isNotEqualTo(cover);
+		update(id, validJson(), "not an image".getBytes(), access).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.photo").exists());
+		mvc.perform(get("/api/recipes/" + id).cookie(access))
+				.andExpect(jsonPath("$.mainPhoto").value((String) com.jayway.jsonpath.JsonPath.read(after, "$.mainPhoto")));
+	}
+
+	@Test
+	void editingUsesTheSameValidationAsPublishingAndChangesNothingWhenItFails() throws Exception {
+		String body = publish(withSteps("[" + step("A", "Mix.", "NO_HEAT", null) + "]"), PNG)
+				.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+		long id = ((Number) com.jayway.jsonpath.JsonPath.read(body, "$.id")).longValue();
+		String ownPhoto = com.jayway.jsonpath.JsonPath.read(body, "$.mainPhoto");
+
+		update(id, validJson().replace("\"title\":\"Pancakes\"", "\"title\":\"  \""), null, access)
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.title").exists());
+		update(id, validJson().replace("\"servings\":4", "\"servings\":0"), null, access)
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.servings").exists());
+		update(id, withSteps("[" + step("A", "Mix.", "BAKING", null) + "]"), null, access)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['steps[0].durationSeconds']").value("Enter a duration"));
+		// Only photos the recipe already has can be kept, not the photo of another recipe.
+		update(id, validJson().replaceFirst("}$", ",\"keepPhotos\":[\"" + ownPhoto + "\"]}"), null, access)
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.extraPhotos").value("There is no such photo"));
+		update(id, withSteps("[" + stepKeeping("A", "Mix.", ownPhoto) + "]"), null, access)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['stepPhotos[0]']").value("There is no such photo"));
+
+		mvc.perform(get("/api/recipes/" + id).cookie(access)).andExpect(jsonPath("$.title").value("Pancakes"))
+				.andExpect(jsonPath("$.servings").value(4)).andExpect(jsonPath("$.steps.length()").value(1));
+	}
+
+	@Test
+	void keptAndNewPhotosTogetherCannotPassTheLimits() throws Exception {
+		var create = multipart("/api/recipes").file(recipePart(withSteps("[" + step("A", "Mix.", "NO_HEAT", null) + "]")))
+				.file(photoPart(PNG)).with(csrf()).cookie(access);
+		for (int i = 0; i < 10; i++) {
+			create.file(new MockMultipartFile("extraPhotos", "e.png", "image/png", PNG));
+			create.file(new MockMultipartFile("stepPhotos[0]", "s.png", "image/png", PNG));
+		}
+		String body = mvc.perform(create).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+		long id = ((Number) com.jayway.jsonpath.JsonPath.read(body, "$.id")).longValue();
+		java.util.List<String> extras = com.jayway.jsonpath.JsonPath.read(body, "$.photos");
+		java.util.List<String> stepPhotos = com.jayway.jsonpath.JsonPath.read(body, "$.steps[0].photos");
+		String keepExtras = "\"keepPhotos\":[" + extras.stream().map(u -> "\"" + u + "\"").collect(java.util.stream.Collectors.joining(",")) + "]";
+		String stepJson = "{\"title\":\"A\",\"text\":\"Mix.\",\"preparationType\":\"NO_HEAT\",\"durationSeconds\":null,\"keepPhotos\":["
+				+ stepPhotos.stream().map(u -> "\"" + u + "\"").collect(java.util.stream.Collectors.joining(",")) + "]}";
+		String json = validJson().replaceFirst("}$", "," + keepExtras + ",\"steps\":[" + stepJson + "]}");
+
+		var tooManyExtras = multipart(org.springframework.http.HttpMethod.PUT, "/api/recipes/" + id).file(recipePart(json))
+				.file(new MockMultipartFile("extraPhotos", "x.png", "image/png", PNG)).with(csrf()).cookie(access);
+		mvc.perform(tooManyExtras).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.extraPhotos").value("Use at most 10 additional photos"));
+		var tooManyStepPhotos = multipart(org.springframework.http.HttpMethod.PUT, "/api/recipes/" + id).file(recipePart(json))
+				.file(new MockMultipartFile("stepPhotos[0]", "x.png", "image/png", PNG)).with(csrf()).cookie(access);
+		mvc.perform(tooManyStepPhotos).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors['stepPhotos[0]']").value("Use at most 10 photos per step"));
+		update(id, json, null, access).andExpect(status().isOk());
+	}
+
+	@Test
+	void onlyTheAuthorCanEditARecipe() throws Exception {
+		String body = publish(validJson(), PNG).andExpect(status().isCreated()).andReturn().getResponse()
+				.getContentAsString();
+		long id = ((Number) com.jayway.jsonpath.JsonPath.read(body, "$.id")).longValue();
+		User other = new User();
+		other.setUsername("baker");
+		other.setEmail("baker@example.com");
+		other.setPasswordHash(passwordEncoder.encode("secret123"));
+		other.setEnabled(true);
+		users.save(other);
+		Cookie otherAccess = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"login\":\"baker\",\"password\":\"secret123\"}")).andReturn().getResponse()
+				.getCookie("access_token");
+		String changed = validJson().replace("Pancakes", "Hijacked");
+
+		update(id, changed, null, otherAccess).andExpect(status().isForbidden());
+		mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, "/api/recipes/" + id).file(recipePart(changed))
+				.with(csrf())).andExpect(status().isUnauthorized());
+		mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, "/api/recipes/" + id).file(recipePart(changed))
+				.cookie(access)).andExpect(status().isForbidden());
+
+		mvc.perform(get("/api/recipes/" + id).cookie(access)).andExpect(jsonPath("$.title").value("Pancakes"));
+	}
+
+	@Test
+	void aDeletedOrUnknownRecipeCannotBeEdited() throws Exception {
+		String body = publish(validJson(), PNG).andExpect(status().isCreated()).andReturn().getResponse()
+				.getContentAsString();
+		long id = ((Number) com.jayway.jsonpath.JsonPath.read(body, "$.id")).longValue();
+
+		update(999999, validJson(), null, access).andExpect(status().isNotFound());
+		mvc.perform(delete("/api/recipes/" + id).with(csrf()).cookie(access)).andExpect(status().isNoContent());
+		update(id, validJson(), null, access).andExpect(status().isNotFound());
+	}
+
+	@Test
 	void theCatalogListsTheNinePreparationTypes() throws Exception {
 		mvc.perform(get("/api/catalog").cookie(access)).andExpect(status().isOk())
 				.andExpect(jsonPath("$.preparationTypes.length()").value(9))
@@ -646,6 +821,21 @@ class RecipeTests {
 			}
 		});
 		return mvc.perform(request);
+	}
+
+	private ResultActions update(long id, String json, byte[] photo, Cookie author) throws Exception {
+		var request = multipart(org.springframework.http.HttpMethod.PUT, "/api/recipes/" + id).file(recipePart(json))
+				.with(csrf()).cookie(author);
+		if (photo != null) {
+			request.file(photoPart(photo));
+		}
+		return mvc.perform(request);
+	}
+
+	private String stepKeeping(String title, String text, String... photos) {
+		return "{\"title\":\"%s\",\"text\":\"%s\",\"preparationType\":\"NO_HEAT\",\"durationSeconds\":null,\"keepPhotos\":[%s]}"
+				.formatted(title, text, java.util.Arrays.stream(photos).map(p -> "\"" + p + "\"")
+						.collect(java.util.stream.Collectors.joining(",")));
 	}
 
 	private static MockMultipartFile recipePart(String json) {

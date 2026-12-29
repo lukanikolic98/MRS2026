@@ -61,20 +61,19 @@ describe('ProfileRecipes', () => {
     await show([recipe(4, 'Pancakes'), recipe(3, 'Bread')]);
 
     expect(element.querySelector('a[href="/recipes/new"]')?.textContent).toContain('Add recipe');
-    const buttons = Array.from(element.querySelectorAll('.actions button'));
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+    const actions = Array.from(element.querySelectorAll('.actions a, .actions button'));
+    expect(actions.map((b) => b.getAttribute('aria-label'))).toEqual([
       'Edit Pancakes',
       'Delete Pancakes',
       'Edit Bread',
       'Delete Bread',
     ]);
-    // Editing comes later, so for now only that button cannot be used.
-    expect(buttons.map((b) => b.getAttribute('aria-disabled') === 'true')).toEqual([
-      true,
-      false,
-      true,
-      false,
-    ]);
+    expect(element.querySelector('a[aria-label="Edit Pancakes"]')?.getAttribute('href')).toBe(
+      '/recipes/4/edit',
+    );
+    expect(element.querySelector('a[aria-label="Edit Bread"]')?.getAttribute('href')).toBe(
+      '/recipes/3/edit',
+    );
   });
 
   const answer = (confirmed: boolean | undefined) =>

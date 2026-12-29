@@ -43,5 +43,11 @@ public record CreateRecipeRequest(
 
 		/** Optional. */
 		@Size(max = 5000, message = "Use at most 5000 characters")
-		String story) {
+		String story,
+
+		/**
+		 * Only when editing. The additional photos the recipe has now that stay. The ones that are not
+		 * listed are removed. New photos travel next to the data as files.
+		 */
+		List<String> keepPhotos) {
 }

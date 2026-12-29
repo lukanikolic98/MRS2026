@@ -1,5 +1,9 @@
-<h1>New recipe</h1>
-@if (catalog(); as data) {
+<h1>{{ editing() ? 'Edit recipe' : 'New recipe' }}</h1>
+@if (cannotEdit() === 'not-mine') {
+  <p class="failure" role="alert">You can only edit your own recipes.</p>
+} @else if (cannotEdit() === 'missing') {
+  <p class="failure" role="alert">This recipe doesn't exist.</p>
+} @else if (catalog(); as data) {
   <mat-card appearance="outlined">
     <mat-card-content>
       <form [formGroup]="form" (ngSubmit)="publish()" novalidate>
@@ -345,7 +349,13 @@
         @if (region()) {
           <p class="hint">
             <mat-icon aria-hidden="true">location_on</mat-icon>
-            Published with your current region: {{ region() }}
+            {{ editing() ? 'Published with the region' : 'Published with your current region' }}:
+            {{ region() }}
+          </p>
+        } @else if (editing()) {
+          <p class="hint">
+            <mat-icon aria-hidden="true">location_on</mat-icon>
+            This recipe was published without a region.
           </p>
         } @else {
           <p class="hint">
@@ -359,7 +369,11 @@
         }
 
         <button matButton="filled" type="submit" [disabled]="submitting()">
-          {{ submitting() ? 'Publishing…' : 'Publish recipe' }}
+          @if (editing()) {
+            {{ submitting() ? 'Saving…' : 'Save changes' }}
+          } @else {
+            {{ submitting() ? 'Publishing…' : 'Publish recipe' }}
+          }
         </button>
       </form>
     </mat-card-content>

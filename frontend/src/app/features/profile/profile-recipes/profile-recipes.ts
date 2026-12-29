@@ -12,7 +12,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 
 import { formatDuration } from '../../recipes/duration';
@@ -22,7 +21,7 @@ import { RecipeService, RecipeSummary } from '../../recipes/recipe.service';
 /** The published recipes on a profile, the newest first. Opening one shows its page. */
 @Component({
   selector: 'app-profile-recipes',
-  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatTooltipModule],
+  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
   templateUrl: './profile-recipes.html',
   styleUrl: './profile-recipes.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
