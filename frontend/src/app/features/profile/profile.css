@@ -1,3 +1,51 @@
+/* The profile card is the left column of the layout, so it is not centred in the page. */
+:host {
+  display: block;
+}
+
 h1 {
   font: var(--mat-sys-headline-medium);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+mat-card {
+  padding: 16px 8px;
+}
+
+mat-card-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+h2 {
+  font: var(--mat-sys-headline-small);
+  margin: 12px 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.back {
+  align-self: flex-start;
+  margin-bottom: 12px;
+}
+
+.failure {
+  color: var(--mat-sys-error);
 }

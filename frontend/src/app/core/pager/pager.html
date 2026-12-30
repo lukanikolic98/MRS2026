@@ -1,0 +1,23 @@
+@if (totalPages() > 1) {
+  <nav class="pager" aria-label="Pages">
+    <button
+      matIconButton
+      type="button"
+      aria-label="Previous page"
+      [disabled]="page() <= 1"
+      (click)="pageChange.emit(page() - 1)"
+    >
+      <mat-icon aria-hidden="true">chevron_left</mat-icon>
+    </button>
+    <span class="current">Page {{ page() }} of {{ totalPages() }}</span>
+    <button
+      matIconButton
+      type="button"
+      aria-label="Next page"
+      [disabled]="page() >= totalPages()"
+      (click)="pageChange.emit(page() + 1)"
+    >
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    </button>
+  </nav>
+}

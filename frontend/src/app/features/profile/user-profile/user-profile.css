@@ -1,0 +1,53 @@
+/* The profile card is the left column of the layout, so it is not centred in the page. */
+:host {
+  display: block;
+}
+
+h1 {
+  font: var(--mat-sys-headline-medium);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+mat-card {
+  padding: 16px 8px;
+}
+
+mat-card-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.avatar {
+  box-sizing: border-box;
+  width: 144px;
+  height: 144px;
+  border: 3px solid var(--mat-sys-primary-container);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* The default image is a drawing that has its own circle, so it needs no border. */
+.avatar.default {
+  border: 0;
+  font-size: 144px;
+  color: var(--mat-sys-outline);
+}
+
+h2 {
+  font: var(--mat-sys-headline-small);
+  margin: 12px 0 4px;
+}
+
+.failure {
+  color: var(--mat-sys-error);
+}

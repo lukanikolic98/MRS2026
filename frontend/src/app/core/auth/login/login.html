@@ -35,6 +35,8 @@
         <p class="failure" role="alert">{{ failure() }}</p>
       }
 
+      <a class="forgot" routerLink="/forgot-password">Forgot password?</a>
+
       <button matButton="filled" type="submit" [disabled]="submitting()">
         {{ submitting() ? 'Logging in…' : 'Log in' }}
       </button>

@@ -2,11 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
-  AbstractControl,
   FormControl,
   NonNullableFormBuilder,
   ReactiveFormsModule,
-  ValidationErrors,
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -18,6 +16,7 @@ import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import { AuthService, RegisterRequest, User } from '../auth.service';
+import { PASSWORD_MESSAGES, PASSWORD_PATTERN, matchesPassword } from '../password';
 
 type Field = keyof RegisterRequest;
 
@@ -30,20 +29,8 @@ const MESSAGES: Record<Field, Record<string, string>> = {
     required: 'Email is required',
     pattern: 'Enter a valid email address',
   },
-  password: {
-    required: 'Password is required',
-    pattern: 'Use at least 8 characters, with a letter and a digit',
-  },
-  confirmPassword: {
-    required: 'Repeat the password',
-    mismatch: 'Passwords do not match',
-  },
+  ...PASSWORD_MESSAGES,
 };
-
-function matchesPassword(control: AbstractControl): ValidationErrors | null {
-  const password = control.parent?.get('password')?.value;
-  return control.value && control.value !== password ? { mismatch: true } : null;
-}
 
 @Component({
   selector: 'app-register',
@@ -67,7 +54,7 @@ export class Register {
   protected readonly form = this.formBuilder.group({
     username: ['', [Validators.required, Validators.pattern(/^\s*[A-Za-z0-9._-]{3,30}\s*$/)]],
     email: ['', [Validators.required, Validators.pattern(/^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$/)]],
-    password: ['', [Validators.required, Validators.pattern(/^(?=.*\p{L})(?=.*\d).{8,}$/u)]],
+    password: ['', [Validators.required, Validators.pattern(PASSWORD_PATTERN)]],
     confirmPassword: ['', [Validators.required, matchesPassword]],
   });
 

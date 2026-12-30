@@ -1,0 +1,73 @@
+<div class="heading">
+  <h2>Recipes</h2>
+  @if (own()) {
+    <a matButton="filled" routerLink="/recipes/new"
+      ><mat-icon aria-hidden="true">add</mat-icon>Add recipe</a
+    >
+  }
+</div>
+@if (recipes(); as list) {
+  @if (list.length) {
+    @if (deleteError()) {
+      <p class="failure" role="alert">{{ deleteError() }}</p>
+    }
+    <ul class="recipes">
+      @for (recipe of list; track recipe.id) {
+        <li>
+          <a class="recipe" [routerLink]="['/recipes', recipe.id]">
+            <img [src]="recipe.mainPhoto" [alt]="recipe.title" loading="lazy" />
+            <span class="info">
+              <span class="title">{{ recipe.title }}</span>
+              <span class="types">{{ recipe.mealType.name }} · {{ recipe.dishType.name }}</span>
+              <span class="facts">
+                <span
+                  ><mat-icon aria-hidden="true">schedule</mat-icon
+                  >{{ formatDuration(recipe.totalTimeSeconds) }}</span
+                >
+                <span><mat-icon aria-hidden="true">restaurant</mat-icon>{{ recipe.servings }}</span>
+              </span>
+            </span>
+          </a>
+          @if (own()) {
+            <div class="actions">
+              <a
+                matIconButton
+                [routerLink]="['/recipes', recipe.id, 'edit']"
+                [attr.aria-label]="'Edit ' + recipe.title"
+              >
+                <mat-icon aria-hidden="true">edit</mat-icon>
+              </a>
+              <button
+                matIconButton
+                type="button"
+                [disabled]="deleting() !== null"
+                [attr.aria-label]="'Delete ' + recipe.title"
+                (click)="confirmDelete(recipe)"
+              >
+                <mat-icon aria-hidden="true">delete</mat-icon>
+              </button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+    <app-pager
+      [page]="page()"
+      [totalPages]="totalPages()"
+      (pageChange)="load(username(), $event)"
+    />
+  } @else {
+    <p class="empty">
+      @if (own()) {
+        You haven't published any recipes yet.
+      } @else {
+        {{ username() }} hasn't published any recipes yet.
+      }
+    </p>
+  }
+} @else if (failed()) {
+  <p class="failure" role="alert">We couldn't load the recipes.</p>
+  <button matButton="filled" type="button" (click)="load()">Try again</button>
+} @else {
+  <mat-spinner diameter="32" aria-label="Loading the recipes"></mat-spinner>
+}

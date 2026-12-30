@@ -1,0 +1,386 @@
+<h1>{{ editing() ? 'Edit recipe' : 'New recipe' }}</h1>
+@if (cannotEdit() === 'not-mine') {
+  <p class="failure" role="alert">You can only edit your own recipes.</p>
+} @else if (cannotEdit() === 'missing') {
+  <p class="failure" role="alert">This recipe doesn't exist.</p>
+} @else if (catalog(); as data) {
+  <mat-card appearance="outlined">
+    <mat-card-content>
+      <form [formGroup]="form" (ngSubmit)="publish()" novalidate>
+        <mat-form-field appearance="outline">
+          <mat-label>Title</mat-label>
+          <input matInput formControlName="title" maxlength="150" autocomplete="off" />
+          <mat-error>{{ errors().title }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Meal type</mat-label>
+          <mat-select formControlName="mealTypeId">
+            @for (type of data.mealTypes; track type.id) {
+              <mat-option [value]="type.id">{{ type.name }}</mat-option>
+            }
+          </mat-select>
+          <mat-error>{{ errors().mealTypeId }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Dish type</mat-label>
+          <mat-select formControlName="dishTypeId">
+            @for (type of data.dishTypes; track type.id) {
+              <mat-option [value]="type.id">{{ type.name }}</mat-option>
+            }
+          </mat-select>
+          <mat-error>{{ errors().dishTypeId }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Diet types</mat-label>
+          <mat-select formControlName="dietTypeIds" multiple>
+            @for (type of data.dietTypes; track type.id) {
+              <mat-option [value]="type.id">{{ type.name }}</mat-option>
+            }
+          </mat-select>
+          <mat-error>{{ errors().dietTypeIds }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Servings</mat-label>
+          <input matInput type="number" formControlName="servings" min="1" max="100" />
+          <mat-error>{{ errors().servings }}</mat-error>
+        </mat-form-field>
+
+        <fieldset class="time">
+          <legend>Total time</legend>
+          @if (stepsTotal() > 0) {
+            <p class="hint">Added up from the steps</p>
+          }
+          <div class="time-fields">
+            <mat-form-field appearance="outline">
+              <mat-label>Hours</mat-label>
+              <input matInput type="number" formControlName="hours" min="0" max="99" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Minutes</mat-label>
+              <input matInput type="number" formControlName="minutes" min="0" max="59" />
+            </mat-form-field>
+          </div>
+          @if (timeError()) {
+            <p class="failure" role="alert">{{ timeError() }}</p>
+          }
+        </fieldset>
+
+        <section class="ingredients" aria-labelledby="ingredients-title">
+          <h2 id="ingredients-title">Ingredients</h2>
+          <mat-form-field appearance="outline">
+            <mat-label>Add an ingredient</mat-label>
+            <input
+              matInput
+              [formControl]="search"
+              [matAutocomplete]="auto"
+              autocomplete="off"
+              placeholder="Search by name"
+            />
+            <mat-icon matSuffix aria-hidden="true">search</mat-icon>
+            <mat-autocomplete #auto="matAutocomplete" (optionSelected)="addIngredient($event)">
+              @for (ingredient of matches(); track ingredient.id) {
+                <mat-option [value]="ingredient">
+                  <span [style.color]="ingredient.displayColor">{{ ingredient.name }}</span>
+                  <span class="category">{{ ingredient.category.name }}</span>
+                </mat-option>
+              } @empty {
+                <mat-option disabled>No ingredients match</mat-option>
+              }
+            </mat-autocomplete>
+          </mat-form-field>
+
+          @for (line of ingredientRows(); track line.ingredient.id; let i = $index) {
+            <div class="line" [formGroup]="line.row">
+              <span class="name" [style.color]="line.ingredient.displayColor">{{
+                line.ingredient.name
+              }}</span>
+              <mat-form-field appearance="outline" class="quantity" subscriptSizing="dynamic">
+                <mat-label>Quantity</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  formControlName="quantity"
+                  min="0"
+                  step="any"
+                  [attr.aria-label]="'Quantity of ' + line.ingredient.name"
+                />
+                @if (line.ingredient.quantityOptional) {
+                  <mat-hint>Optional</mat-hint>
+                }
+                <mat-error>{{ line.quantityError }}</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="unit" subscriptSizing="dynamic">
+                <mat-label>Unit</mat-label>
+                <mat-select
+                  formControlName="unitId"
+                  [attr.aria-label]="'Unit of ' + line.ingredient.name"
+                >
+                  @for (unit of data.units; track unit.id) {
+                    <mat-option [value]="unit.id">{{ unit.name }} ({{ unit.symbol }})</mat-option>
+                  }
+                </mat-select>
+                <mat-error>{{ line.unitError }}</mat-error>
+              </mat-form-field>
+              <button
+                matIconButton
+                type="button"
+                [attr.aria-label]="'Remove ' + line.ingredient.name"
+                (click)="removeIngredient(i)"
+              >
+                <mat-icon aria-hidden="true">close</mat-icon>
+              </button>
+              @if (line.ingredientError) {
+                <p class="failure" role="alert">{{ line.ingredientError }}</p>
+              }
+            </div>
+          }
+          @if (ingredientRows().length) {
+            <div class="allergens" role="status">
+              <mat-icon aria-hidden="true">warning</mat-icon>
+              @if (allergens().length) {
+                <span>Allergens: {{ allergens().join(', ') }}</span>
+              } @else {
+                <span>No known allergens</span>
+              }
+            </div>
+          }
+        </section>
+
+        <section class="steps" aria-labelledby="steps-title">
+          <h2 id="steps-title">Preparation steps</h2>
+          @for (step of stepRows(); track step.key; let i = $index; let last = $last) {
+            <div
+              class="step"
+              [formGroup]="step.row"
+              role="group"
+              [attr.aria-label]="'Step ' + (i + 1)"
+            >
+              <div class="step-header">
+                <h3>Step {{ i + 1 }}</h3>
+                <span class="step-actions">
+                  <button
+                    matIconButton
+                    type="button"
+                    [attr.aria-label]="'Move step ' + (i + 1) + ' up'"
+                    [disabled]="i === 0"
+                    (click)="moveStep(i, -1)"
+                  >
+                    <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+                  </button>
+                  <button
+                    matIconButton
+                    type="button"
+                    [attr.aria-label]="'Move step ' + (i + 1) + ' down'"
+                    [disabled]="last"
+                    (click)="moveStep(i, 1)"
+                  >
+                    <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+                  </button>
+                  <button
+                    matIconButton
+                    type="button"
+                    [attr.aria-label]="'Remove step ' + (i + 1)"
+                    (click)="removeStep(i)"
+                  >
+                    <mat-icon aria-hidden="true">close</mat-icon>
+                  </button>
+                </span>
+              </div>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Title (optional)</mat-label>
+                <input matInput formControlName="title" maxlength="150" />
+                <mat-error>{{ step.titleError }}</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>What to do</mat-label>
+                <textarea matInput formControlName="text" rows="3"></textarea>
+                <mat-error>{{ step.textError }}</mat-error>
+              </mat-form-field>
+              <div class="step-type">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Preparation type</mat-label>
+                  <mat-select formControlName="preparationType">
+                    @for (type of data.preparationTypes; track type.code) {
+                      <mat-option [value]="type.code">{{ type.name }}</mat-option>
+                    }
+                  </mat-select>
+                  <mat-error>{{ step.typeError }}</mat-error>
+                </mat-form-field>
+                <div class="duration">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Hours</mat-label>
+                    <input
+                      matInput
+                      type="number"
+                      min="0"
+                      max="99"
+                      formControlName="hours"
+                      [attr.aria-label]="'Hours of step ' + (i + 1)"
+                    />
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Minutes</mat-label>
+                    <input
+                      matInput
+                      type="number"
+                      min="0"
+                      max="59"
+                      formControlName="minutes"
+                      [attr.aria-label]="'Minutes of step ' + (i + 1)"
+                    />
+                    @if (!durationRequired(step.row.controls.preparationType.value)) {
+                      <mat-hint>Optional</mat-hint>
+                    }
+                  </mat-form-field>
+                </div>
+              </div>
+              @if (step.durationError) {
+                <p class="failure" role="alert">{{ step.durationError }}</p>
+              }
+              <div class="step-photos">
+                @for (photo of step.photos; track photo.url; let p = $index) {
+                  <div class="thumb">
+                    <img [src]="photo.url" [alt]="'Photo ' + (p + 1) + ' of step ' + (i + 1)" />
+                    <button
+                      matIconButton
+                      type="button"
+                      [attr.aria-label]="'Remove photo ' + (p + 1) + ' of step ' + (i + 1)"
+                      (click)="removeStepPhoto(i, p)"
+                    >
+                      <mat-icon aria-hidden="true">close</mat-icon>
+                    </button>
+                  </div>
+                }
+                <input
+                  #stepFile
+                  class="file"
+                  type="file"
+                  multiple
+                  [accept]="accept"
+                  [attr.aria-label]="'Choose photos for step ' + (i + 1)"
+                  (change)="chooseStepPhotos(i, $event)"
+                />
+                <button matButton="outlined" type="button" (click)="stepFile.click()">
+                  <mat-icon aria-hidden="true">add_a_photo</mat-icon>Add photos
+                </button>
+              </div>
+              @if (step.photoError) {
+                <p class="failure" role="alert">{{ step.photoError }}</p>
+              }
+            </div>
+          }
+          <button matButton="outlined" type="button" class="add-step" (click)="addStep()">
+            <mat-icon aria-hidden="true">add</mat-icon>Add a step
+          </button>
+        </section>
+
+        <div class="photo">
+          <span class="label">Cover photo</span>
+          <input
+            #file
+            class="file"
+            type="file"
+            [accept]="accept"
+            aria-label="Choose a cover photo"
+            (change)="choosePhoto($event)"
+          />
+          @if (preview(); as source) {
+            <img [src]="source" alt="Preview of the cover photo" />
+            <button matButton type="button" (click)="removePhoto()">
+              <mat-icon aria-hidden="true">delete</mat-icon>Remove cover photo
+            </button>
+          } @else {
+            <button matButton="outlined" type="button" (click)="file.click()">
+              <mat-icon aria-hidden="true">photo_camera</mat-icon>Choose a cover photo
+            </button>
+          }
+          @if (photoError()) {
+            <p class="failure" role="alert">{{ photoError() }}</p>
+          }
+        </div>
+
+        <section class="story" aria-labelledby="story-title">
+          <h2 id="story-title">Story and photos</h2>
+          <mat-form-field appearance="outline">
+            <mat-label>Story (optional)</mat-label>
+            <textarea matInput formControlName="story" rows="4"></textarea>
+            <mat-hint align="end"
+              >{{ form.controls.story.value.length }} / {{ maxStoryLength }}</mat-hint
+            >
+            <mat-error>{{ errors().story }}</mat-error>
+          </mat-form-field>
+          <span class="label">Additional photos (optional)</span>
+          <div class="step-photos extra-photos">
+            @for (photo of extraPhotos(); track photo.url; let p = $index) {
+              <div class="thumb">
+                <img [src]="photo.url" [alt]="'Additional photo ' + (p + 1)" />
+                <button
+                  matIconButton
+                  type="button"
+                  [attr.aria-label]="'Remove additional photo ' + (p + 1)"
+                  (click)="removeExtraPhoto(p)"
+                >
+                  <mat-icon aria-hidden="true">close</mat-icon>
+                </button>
+              </div>
+            }
+            <input
+              #extraFile
+              class="file"
+              type="file"
+              multiple
+              [accept]="accept"
+              aria-label="Choose additional photos"
+              (change)="chooseExtraPhotos($event)"
+            />
+            <button matButton="outlined" type="button" (click)="extraFile.click()">
+              <mat-icon aria-hidden="true">add_a_photo</mat-icon>Add photos
+            </button>
+          </div>
+          @if (extraPhotosError()) {
+            <p class="failure" role="alert">{{ extraPhotosError() }}</p>
+          }
+        </section>
+
+        @if (region()) {
+          <p class="hint">
+            <mat-icon aria-hidden="true">location_on</mat-icon>
+            {{ editing() ? 'Published with the region' : 'Published with your current region' }}:
+            {{ region() }}
+          </p>
+        } @else if (editing()) {
+          <p class="hint">
+            <mat-icon aria-hidden="true">location_on</mat-icon>
+            This recipe was published without a region.
+          </p>
+        } @else {
+          <p class="hint">
+            <mat-icon aria-hidden="true">location_on</mat-icon>
+            You have no region set, so this recipe is published without one.
+          </p>
+        }
+
+        @if (failure()) {
+          <p class="failure" role="alert">{{ failure() }}</p>
+        }
+
+        <button matButton="filled" type="submit" [disabled]="submitting()">
+          @if (editing()) {
+            {{ submitting() ? 'Saving…' : 'Save changes' }}
+          } @else {
+            {{ submitting() ? 'Publishing…' : 'Publish recipe' }}
+          }
+        </button>
+      </form>
+    </mat-card-content>
+  </mat-card>
+} @else if (loadFailed()) {
+  <p class="failure" role="alert">We couldn't load the recipe options.</p>
+  <button matButton="filled" type="button" (click)="load()">Try again</button>
+} @else {
+  <mat-spinner diameter="48" aria-label="Loading the form"></mat-spinner>
+}

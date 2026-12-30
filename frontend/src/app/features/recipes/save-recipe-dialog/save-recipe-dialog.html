@@ -1,0 +1,8 @@
+<h2 mat-dialog-title>Save the changes to {{ recipe.title }}?</h2>
+<mat-dialog-content>
+  <p>The recipe will be replaced with what is in the form. Everyone will see the new version.</p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button matButton type="button" [mat-dialog-close]="false">Cancel</button>
+  <button matButton="filled" type="button" [mat-dialog-close]="true">Save changes</button>
+</mat-dialog-actions>

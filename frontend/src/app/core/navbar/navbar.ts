@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -25,11 +25,15 @@ export class Navbar {
 
   protected readonly user = this.auth.currentUser;
 
-  protected readonly items = signal<readonly NavItem[]>([
+  protected readonly items = computed<readonly NavItem[]>(() => [
     { label: 'Home', icon: 'home', path: '/' },
     { label: 'Recipes', icon: 'menu_book', path: '/recipes' },
     { label: 'Favorites', icon: 'favorite', path: '/favorites' },
     { label: 'Profile', icon: 'person', path: '/profile' },
+    // Only administrators see this entry.
+    ...(this.auth.isAdmin()
+      ? [{ label: 'Admin', icon: 'admin_panel_settings', path: '/admin' }]
+      : []),
   ]);
 
   protected logout(): void {

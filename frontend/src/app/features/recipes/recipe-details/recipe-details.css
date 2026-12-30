@@ -1,0 +1,202 @@
+:host {
+  display: block;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+h1 {
+  font: var(--mat-sys-headline-medium);
+  margin: 0;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 16px 0 4px;
+}
+
+/* The heart turns red on a tinted circle once the recipe is a favorite. */
+.favorite.on {
+  color: var(--mat-sys-error);
+  background: var(--mat-sys-error-container);
+}
+
+.photo {
+  width: 100%;
+  max-height: 360px;
+  object-fit: cover;
+}
+
+.author {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.region {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.region mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.allergens {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.no-allergens {
+  margin: 16px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+dl {
+  display: flex;
+  gap: 32px;
+  margin: 16px 0 0;
+}
+
+dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+dd {
+  margin: 4px 0 0 32px;
+}
+
+h2 {
+  font: var(--mat-sys-title-large);
+  margin: 24px 0 8px;
+}
+
+.ingredients {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ingredients li {
+  display: flex;
+  gap: 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.amount {
+  min-width: 96px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.failure {
+  color: var(--mat-sys-error);
+}
+
+.author a {
+  color: var(--mat-sys-primary);
+  font-weight: 500;
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  position: relative;
+  counter-increment: step;
+  padding: 12px 0 12px 44px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 12px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  font-weight: 500;
+}
+
+.step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.step-title {
+  font-weight: 500;
+}
+
+.step-meta {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.875rem;
+}
+
+.step-text {
+  margin: 4px 0 0;
+  white-space: pre-line;
+}
+
+.step-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.step-photos img {
+  display: block;
+  height: 120px;
+  max-width: 100%;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.story {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.more-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.more-photos img {
+  display: block;
+  height: 120px;
+  max-width: 100%;
+  border-radius: 12px;
+  object-fit: cover;
+}

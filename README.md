@@ -22,6 +22,9 @@ Without it, registration fails.
 Login uses a short-lived signed access token and a refresh token, both in HTTP-only cookies. Set `JWT_SECRET` (at least 32 characters)
 anywhere other than your own machine.
 
+On first start the backend creates an administrator: log in as `admin` with password `Admin12345`.
+Set `ADMIN_PASSWORD` anywhere other than your own machine.
+
 Frontend, on http://localhost:4200 (requests to `/api` are proxied to the backend):
 
 ```sh

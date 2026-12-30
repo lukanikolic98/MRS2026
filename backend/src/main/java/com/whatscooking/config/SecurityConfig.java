@@ -31,12 +31,16 @@ public class SecurityConfig {
 		return http
 				.authorizeHttpRequests(requests -> requests
 						.requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+						// Profile images are public. Their names are random.
+						.requestMatchers(HttpMethod.GET, "/api/images/*").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/activate",
-								"/api/auth/login", "/api/auth/refresh", "/api/auth/logout")
+								"/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/auth/forgot-password",
+								"/api/auth/reset-password")
 						.permitAll()
 						// The local database viewer, which has its own login form
 						.requestMatchers("/h2-console/**").permitAll()
 						.requestMatchers("/error").permitAll()
+						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 						.anyRequest().authenticated())
 				// The token travels in a cookie, so requests that change data need the CSRF token too
 				.csrf(csrf -> csrf.spa().ignoringRequestMatchers("/h2-console/**"))

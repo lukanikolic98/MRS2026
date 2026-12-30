@@ -1,0 +1,73 @@
+<h1>Catalog</h1>
+@if (catalog(); as data) {
+  @for (group of groups(); track group.title) {
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <h2>{{ group.title }}</h2>
+        <mat-chip-set [attr.aria-label]="group.title">
+          @for (item of group.items; track item.id) {
+            <mat-chip>{{ item.name }}</mat-chip>
+          }
+        </mat-chip-set>
+      </mat-card-content>
+    </mat-card>
+  }
+
+  <mat-card appearance="outlined">
+    <mat-card-content>
+      <h2>Ingredients ({{ data.ingredients.length }})</h2>
+      <mat-form-field appearance="outline">
+        <mat-label>Filter ingredients</mat-label>
+        <input
+          matInput
+          [formControl]="filter"
+          autocomplete="off"
+          placeholder="Name, category or allergen"
+        />
+        <mat-icon matSuffix aria-hidden="true">search</mat-icon>
+      </mat-form-field>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Category</th>
+              <th>Unit</th>
+              <th>Allergens</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (ingredient of ingredients(); track ingredient.id) {
+              <tr>
+                <td>
+                  <span [style.color]="ingredient.displayColor">{{ ingredient.name }}</span>
+                  @if (ingredient.type === 'BRANDED') {
+                    <span class="branded">Branded</span>
+                  }
+                </td>
+                <td>{{ ingredient.category.name }}</td>
+                <td>{{ ingredient.unit.name }} ({{ ingredient.unit.symbol }})</td>
+                <td>
+                  @for (allergen of ingredient.allergens; track allergen.id) {
+                    <mat-chip class="allergen">{{ allergen.name }}</mat-chip>
+                  } @empty {
+                    <span class="none">None</span>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="none">No ingredients match.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </mat-card-content>
+  </mat-card>
+} @else if (failed()) {
+  <p class="failure" role="alert">We couldn't load the catalog.</p>
+  <button matButton="filled" type="button" (click)="load()">Try again</button>
+} @else {
+  <mat-spinner diameter="48" aria-label="Loading the catalog"></mat-spinner>
+}

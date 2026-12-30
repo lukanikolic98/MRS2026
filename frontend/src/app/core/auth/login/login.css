@@ -20,6 +20,10 @@ form {
   margin: 0;
 }
 
+.forgot {
+  align-self: flex-end;
+}
+
 .alternative {
   text-align: center;
 }

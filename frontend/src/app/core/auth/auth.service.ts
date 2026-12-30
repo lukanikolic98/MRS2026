@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, of, shareReplay, tap, throwError } from 'rxjs';
 
 export interface RegisterRequest {
@@ -12,6 +12,18 @@ export interface RegisterRequest {
 export interface LoginRequest {
   login: string;
   password: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  password: string;
+  confirmPassword: string;
 }
 
 export interface User {
@@ -31,6 +43,8 @@ export class AuthService {
 
   /** The logged-in user, or null. The tokens are in cookies that scripts cannot read. */
   readonly currentUser = this.user.asReadonly();
+
+  readonly isAdmin = computed(() => this.user()?.role === 'ROLE_ADMIN');
 
   login(request: LoginRequest): Observable<User> {
     return this.http
@@ -74,6 +88,18 @@ export class AuthService {
 
   register(request: RegisterRequest): Observable<User> {
     return this.http.post<User>('/api/auth/register', request);
+  }
+
+  forgotPassword(email: string): Observable<void> {
+    return this.http.post<void>('/api/auth/forgot-password', { email });
+  }
+
+  resetPassword(request: ResetPasswordRequest): Observable<void> {
+    return this.http.post<void>('/api/auth/reset-password', request);
+  }
+
+  changePassword(request: ChangePasswordRequest): Observable<void> {
+    return this.http.post<void>('/api/auth/change-password', request);
   }
 
   activate(token: string): Observable<void> {
