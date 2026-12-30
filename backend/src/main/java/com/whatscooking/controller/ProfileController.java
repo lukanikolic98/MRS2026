@@ -16,8 +16,10 @@ import com.whatscooking.dto.UpdateProfileRequest;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.whatscooking.dto.PageResponse;
 import com.whatscooking.dto.ProfileResponse;
 import com.whatscooking.dto.RecipeSummary;
 import com.whatscooking.service.ProfileService;
@@ -59,10 +61,11 @@ public class ProfileController {
 				.orElseGet(() -> ResponseEntity.notFound().build());
 	}
 
-	/** The published recipes on a profile, the newest first. Needs a login, like the rest of the app. */
+	/** A page of the published recipes on a profile (page 1 is the first), the newest first. Needs a login, like the rest of the app. */
 	@GetMapping("/{username}/recipes")
-	public ResponseEntity<List<RecipeSummary>> recipesOf(@PathVariable String username) {
-		return recipeService.findByAuthor(username)
+	public ResponseEntity<PageResponse<RecipeSummary>> recipesOf(@PathVariable String username,
+			@RequestParam(defaultValue = "1") int page) {
+		return recipeService.findByAuthor(username, page)
 				.map(ResponseEntity::ok)
 				.orElseGet(() -> ResponseEntity.notFound().build());
 	}

@@ -1,7 +1,7 @@
 package com.whatscooking.repository;
 
-import java.util.List;
-
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -13,7 +13,7 @@ public interface FavoriteRepository extends JpaRepository<Favorite, Long> {
 
 	void deleteByUser_IdAndRecipe_Id(Long userId, Long recipeId);
 
-	/** The favorites of a user whose recipes are not deleted, the newest mark first. */
-	@EntityGraph(attributePaths = { "recipe", "recipe.mealType", "recipe.dishType", "recipe.dietTypes" })
-	List<Favorite> findByUser_IdAndRecipe_DeletedAtIsNullOrderByCreatedAtDescIdDesc(Long userId);
+	/** One page of the favorites of a user whose recipes are not deleted. The order comes from the page request. */
+	@EntityGraph(attributePaths = { "recipe", "recipe.mealType", "recipe.dishType" })
+	Page<Favorite> findByUser_IdAndRecipe_DeletedAtIsNull(Long userId, Pageable pageable);
 }

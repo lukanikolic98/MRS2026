@@ -21,6 +21,7 @@
         </li>
       }
     </ul>
+    <app-pager [page]="page()" [totalPages]="totalPages()" (pageChange)="load($event)" />
   } @else {
     <p class="empty">
       You haven't marked any favorites yet. Use the heart on a recipe to add it here.

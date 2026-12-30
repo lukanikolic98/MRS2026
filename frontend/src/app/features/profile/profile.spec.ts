@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
+import { onePage } from '../recipes/page.testing';
 import { Profile } from './profile';
 
 const FULL = {
@@ -35,7 +36,7 @@ describe('Profile', () => {
   async function show(body: object, recipes: object[] = []) {
     http.expectOne('/api/profile/me').flush(body);
     await fixture.whenStable();
-    http.expectOne('/api/profile/chef/recipes').flush(recipes);
+    http.expectOne('/api/profile/chef/recipes?page=1').flush(onePage(recipes));
     await fixture.whenStable();
   }
 
@@ -112,7 +113,7 @@ describe('Profile', () => {
 
     button('Back to recipes').click();
     await fixture.whenStable();
-    http.expectOne('/api/profile/chef/recipes').flush([]);
+    http.expectOne('/api/profile/chef/recipes?page=1').flush(onePage([]));
     await fixture.whenStable();
 
     expect(element.querySelector('app-change-password')).toBeNull();
@@ -139,6 +140,8 @@ describe('Profile', () => {
 
     element.querySelector<HTMLButtonElement>('button[aria-label="Delete Pancakes"]')!.click();
     http.expectOne('/api/recipes/4').flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    http.expectOne('/api/profile/chef/recipes?page=1').flush(onePage([]));
     await fixture.whenStable();
 
     expect(element.querySelector('dl')?.textContent).toContain('2');

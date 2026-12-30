@@ -51,6 +51,11 @@
         </li>
       }
     </ul>
+    <app-pager
+      [page]="page()"
+      [totalPages]="totalPages()"
+      (pageChange)="load(username(), $event)"
+    />
   } @else {
     <p class="empty">
       @if (own()) {

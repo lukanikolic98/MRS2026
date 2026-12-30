@@ -1,8 +1,9 @@
 package com.whatscooking.repository;
 
-import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -18,7 +19,7 @@ public interface RecipeRepository extends JpaRepository<Recipe, Long> {
 			"ingredients.ingredient", "ingredients.ingredient.allergens", "ingredients.unit", "photos", "steps", "steps.photos" })
 	Optional<Recipe> findWithDetailsByIdAndDeletedAtIsNull(Long id);
 
-	/** The recipes of an author, the newest first. */
-	@EntityGraph(attributePaths = { "mealType", "dishType", "dietTypes" })
-	List<Recipe> findByAuthorAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(User author);
+	/** One page of the recipes of an author. The order comes from the page request. */
+	@EntityGraph(attributePaths = { "mealType", "dishType" })
+	Page<Recipe> findByAuthorAndDeletedAtIsNull(User author, Pageable pageable);
 }
