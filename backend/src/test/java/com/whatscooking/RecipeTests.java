@@ -433,15 +433,15 @@ class RecipeTests {
 		publish(validJson().replace("Pancakes", "Second"), PNG).andExpect(status().isCreated());
 
 		mvc.perform(get("/api/profile/chef/recipes").cookie(access)).andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0].title").value("Second"))
-				.andExpect(jsonPath("$[1].title").value("First"))
-				.andExpect(jsonPath("$[0].mealType.name").value("Breakfast"))
-				.andExpect(jsonPath("$[0].dietTypes.length()").value(2))
-				.andExpect(jsonPath("$[0].servings").value(4)).andExpect(jsonPath("$[0].totalTimeSeconds").value(1800))
-				.andExpect(jsonPath("$[0].mainPhoto").value(org.hamcrest.Matchers.startsWith("/api/images/")))
-				.andExpect(jsonPath("$[0].id").isNumber());
+				.andExpect(jsonPath("$.items.length()").value(2)).andExpect(jsonPath("$.items[0].title").value("Second"))
+				.andExpect(jsonPath("$.items[1].title").value("First"))
+				.andExpect(jsonPath("$.items[0].mealType.name").value("Breakfast"))
+				.andExpect(jsonPath("$.items[0].dietTypes.length()").value(2))
+				.andExpect(jsonPath("$.items[0].servings").value(4)).andExpect(jsonPath("$.items[0].totalTimeSeconds").value(1800))
+				.andExpect(jsonPath("$.items[0].mainPhoto").value(org.hamcrest.Matchers.startsWith("/api/images/")))
+				.andExpect(jsonPath("$.items[0].id").isNumber());
 		// The name is not case sensitive, like on the profile page.
-		mvc.perform(get("/api/profile/CHEF/recipes").cookie(access)).andExpect(jsonPath("$.length()").value(2));
+		mvc.perform(get("/api/profile/CHEF/recipes").cookie(access)).andExpect(jsonPath("$.items.length()").value(2));
 	}
 
 	@Test
@@ -455,8 +455,39 @@ class RecipeTests {
 		users.save(other);
 
 		mvc.perform(get("/api/profile/baker/recipes").cookie(access)).andExpect(status().isOk())
-				.andExpect(jsonPath("$").isEmpty());
-		mvc.perform(get("/api/profile/chef/recipes").cookie(access)).andExpect(jsonPath("$.length()").value(1));
+				.andExpect(jsonPath("$.items").isEmpty());
+		mvc.perform(get("/api/profile/chef/recipes").cookie(access)).andExpect(jsonPath("$.items.length()").value(1));
+	}
+
+	@Test
+	void theListsOfRecipesComePageByPage() throws Exception {
+		for (int i = 1; i <= 12; i++) {
+			String location = publish(validJson().replace("Pancakes", "Recipe " + i), PNG)
+					.andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+			mvc.perform(put(location + "/favorite").with(csrf()).cookie(access)).andExpect(status().isNoContent());
+		}
+
+		for (String list : new String[] { "/api/profile/chef/recipes", "/api/favorites" }) {
+			mvc.perform(get(list).cookie(access)).andExpect(jsonPath("$.items.length()").value(10))
+					.andExpect(jsonPath("$.page").value(1)).andExpect(jsonPath("$.totalPages").value(2))
+					.andExpect(jsonPath("$.totalItems").value(12)).andExpect(jsonPath("$.items[0].title").value("Recipe 12"));
+			mvc.perform(get(list + "?page=2").cookie(access)).andExpect(jsonPath("$.items.length()").value(2))
+					.andExpect(jsonPath("$.page").value(2)).andExpect(jsonPath("$.items[0].title").value("Recipe 2"))
+					.andExpect(jsonPath("$.items[1].title").value("Recipe 1"));
+			// A page that is too high gives the last page, and one below the first gives the first.
+			mvc.perform(get(list + "?page=99").cookie(access)).andExpect(jsonPath("$.page").value(2))
+					.andExpect(jsonPath("$.items.length()").value(2));
+			mvc.perform(get(list + "?page=0").cookie(access)).andExpect(jsonPath("$.page").value(1));
+			mvc.perform(get(list + "?page=-3").cookie(access)).andExpect(jsonPath("$.page").value(1));
+			mvc.perform(get(list + "?page=abc").cookie(access)).andExpect(status().isBadRequest());
+		}
+	}
+
+	@Test
+	void anEmptyListIsOnePageWithNoItems() throws Exception {
+		mvc.perform(get("/api/favorites?page=5").cookie(access)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.items").isEmpty()).andExpect(jsonPath("$.totalPages").value(0))
+				.andExpect(jsonPath("$.totalItems").value(0));
 	}
 
 	@Test
@@ -482,8 +513,8 @@ class RecipeTests {
 		mvc.perform(delete(location).with(csrf()).cookie(access)).andExpect(status().isNoContent());
 
 		mvc.perform(get(location).cookie(access)).andExpect(status().isNotFound());
-		mvc.perform(get("/api/profile/chef/recipes").cookie(access)).andExpect(jsonPath("$.length()").value(1))
-				.andExpect(jsonPath("$[0].title").value("Second"));
+		mvc.perform(get("/api/profile/chef/recipes").cookie(access)).andExpect(jsonPath("$.items.length()").value(1))
+				.andExpect(jsonPath("$.items[0].title").value("Second"));
 		mvc.perform(get("/api/profile/me").cookie(access)).andExpect(jsonPath("$.publishedRecipes").value(1));
 		// Soft delete: the recipe and its photo stay stored, only marked as deleted.
 		assertThat(recipes.count()).isEqualTo(2);
@@ -761,7 +792,7 @@ class RecipeTests {
 				.andReturn().getResponse().getHeader("Location");
 		String gone = publish(validJson().replace("Pancakes", "Gone"), PNG).andExpect(status().isCreated())
 				.andReturn().getResponse().getHeader("Location");
-		mvc.perform(get("/api/favorites").cookie(access)).andExpect(jsonPath("$.length()").value(0));
+		mvc.perform(get("/api/favorites").cookie(access)).andExpect(jsonPath("$.items.length()").value(0));
 
 		for (String location : new String[] { first, gone, second }) {
 			mvc.perform(put(location + "/favorite").with(csrf()).cookie(access)).andExpect(status().isNoContent());
@@ -777,18 +808,18 @@ class RecipeTests {
 				.getCookie("access_token");
 		mvc.perform(put(first + "/favorite").with(csrf()).cookie(otherAccess)).andExpect(status().isNoContent());
 
-		mvc.perform(get("/api/favorites").cookie(access)).andExpect(jsonPath("$.length()").value(3))
-				.andExpect(jsonPath("$[0].title").value("Second")).andExpect(jsonPath("$[1].title").value("Gone"))
-				.andExpect(jsonPath("$[2].title").value("Pancakes")).andExpect(jsonPath("$[0].mealType.name").exists())
-				.andExpect(jsonPath("$[0].mainPhoto").exists());
+		mvc.perform(get("/api/favorites").cookie(access)).andExpect(jsonPath("$.items.length()").value(3))
+				.andExpect(jsonPath("$.items[0].title").value("Second")).andExpect(jsonPath("$.items[1].title").value("Gone"))
+				.andExpect(jsonPath("$.items[2].title").value("Pancakes")).andExpect(jsonPath("$.items[0].mealType.name").exists())
+				.andExpect(jsonPath("$.items[0].mainPhoto").exists());
 		// A deleted recipe leaves the list, and unmarking removes it too.
 		mvc.perform(delete(gone).with(csrf()).cookie(access)).andExpect(status().isNoContent());
 		mvc.perform(delete(first + "/favorite").with(csrf()).cookie(access)).andExpect(status().isNoContent());
-		mvc.perform(get("/api/favorites").cookie(access)).andExpect(jsonPath("$.length()").value(1))
-				.andExpect(jsonPath("$[0].title").value("Second"));
+		mvc.perform(get("/api/favorites").cookie(access)).andExpect(jsonPath("$.items.length()").value(1))
+				.andExpect(jsonPath("$.items[0].title").value("Second"));
 		// The other user sees only their own list, and the list needs a login.
-		mvc.perform(get("/api/favorites").cookie(otherAccess)).andExpect(jsonPath("$.length()").value(1))
-				.andExpect(jsonPath("$[0].title").value("Pancakes"));
+		mvc.perform(get("/api/favorites").cookie(otherAccess)).andExpect(jsonPath("$.items.length()").value(1))
+				.andExpect(jsonPath("$.items[0].title").value("Pancakes"));
 		mvc.perform(get("/api/favorites")).andExpect(status().isUnauthorized());
 	}
 

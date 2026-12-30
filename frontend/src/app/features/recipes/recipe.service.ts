@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -48,6 +48,14 @@ export interface NewRecipeIngredient {
   /** Null only for ingredients that allow it, like salt to taste. */
   quantity: number | null;
   unitId: number;
+}
+
+/** One page of a list. The first page is 1. */
+export interface Page<T> {
+  items: T[];
+  page: number;
+  totalPages: number;
+  totalItems: number;
 }
 
 /** What a list of recipes shows about each one. */
@@ -150,9 +158,12 @@ export class RecipeService {
     return body;
   }
 
-  /** The recipes on a profile, the newest first. */
-  recipesOf(username: string): Observable<RecipeSummary[]> {
-    return this.http.get<RecipeSummary[]>(`/api/profile/${encodeURIComponent(username)}/recipes`);
+  /** One page of the recipes on a profile, the newest first. */
+  recipesOf(username: string, page = 1): Observable<Page<RecipeSummary>> {
+    return this.http.get<Page<RecipeSummary>>(
+      `/api/profile/${encodeURIComponent(username)}/recipes`,
+      { params: new HttpParams().set('page', page) },
+    );
   }
 
   /** Deletes one of my recipes. */
@@ -165,9 +176,11 @@ export class RecipeService {
     return this.http.put<void>(`/api/recipes/${id}/favorite`, null);
   }
 
-  /** The recipes I marked as favorites, the one marked last first. */
-  favorites(): Observable<RecipeSummary[]> {
-    return this.http.get<RecipeSummary[]>('/api/favorites');
+  /** One page of the recipes I marked as favorites, the one marked last first. */
+  favorites(page = 1): Observable<Page<RecipeSummary>> {
+    return this.http.get<Page<RecipeSummary>>('/api/favorites', {
+      params: new HttpParams().set('page', page),
+    });
   }
 
   unmarkFavorite(id: number): Observable<void> {

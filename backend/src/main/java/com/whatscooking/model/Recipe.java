@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.hibernate.annotations.BatchSize;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -56,6 +58,7 @@ public class Recipe {
 	private DishType dishType;
 
 	@ManyToMany(fetch = FetchType.LAZY)
+	@BatchSize(size = 20)
 	@JoinTable(name = "recipe_diet_types", joinColumns = @JoinColumn(name = "recipe_id"),
 			inverseJoinColumns = @JoinColumn(name = "diet_type_id"))
 	private Set<DietType> dietTypes = new LinkedHashSet<>();

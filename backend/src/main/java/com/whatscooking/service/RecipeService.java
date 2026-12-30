@@ -7,7 +7,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.whatscooking.dto.CreateRecipeRequest;
+import com.whatscooking.dto.PageResponse;
 import com.whatscooking.dto.RecipeIngredientRequest;
 import com.whatscooking.dto.RecipeResponse;
 import com.whatscooking.dto.RecipeSummary;
@@ -197,12 +203,31 @@ public class RecipeService {
 		});
 	}
 
-	/** The recipes on a profile, the newest first. Empty when there is no active user with that name. */
+	/** Recipes are listed this many to a page. */
+	public static final int PAGE_SIZE = 10;
+
+	/** The newest first. */
+	private static Pageable pageRequest(int page) {
+		return PageRequest.of(Math.max(page, 1) - 1, PAGE_SIZE,
+				Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+	}
+
+	/** A page past the end is answered with the last page. */
+	private static <E> Page<E> pageOf(int page, Function<Pageable, Page<E>> query) {
+		Page<E> result = query.apply(pageRequest(page));
+		if (result.getTotalPages() > 0 && result.getNumber() >= result.getTotalPages()) {
+			result = query.apply(pageRequest(result.getTotalPages()));
+		}
+		return result;
+	}
+
+	/** A page of the recipes on a profile, the newest first. Empty when there is no active user with that name. */
 	@Transactional(readOnly = true)
-	public Optional<List<RecipeSummary>> findByAuthor(String username) {
+	public Optional<PageResponse<RecipeSummary>> findByAuthor(String username, int page) {
 		return users.findByUsernameIgnoreCase(username).filter(User::isEnabled)
-				.map(author -> recipes.findByAuthorAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(author).stream()
-						.map(RecipeSummary::from).toList());
+				.map(author -> PageResponse
+						.of(pageOf(page, request -> recipes.findByAuthorAndDeletedAtIsNull(author, request))
+								.map(RecipeSummary::from)));
 	}
 
 	/** A recipe, as the given user sees it: with their favorite mark. */
@@ -212,11 +237,11 @@ public class RecipeService {
 				.map(response -> response.withFavorite(favorites.existsByUser_IdAndRecipe_Id(userId, id)));
 	}
 
-	/** The recipes the user marked as favorites, the newest mark first. Deleted recipes are left out. */
+	/** A page of the recipes the user marked as favorites, the newest mark first. Deleted recipes are left out. */
 	@Transactional(readOnly = true)
-	public List<RecipeSummary> favoritesOf(Long userId) {
-		return favorites.findByUser_IdAndRecipe_DeletedAtIsNullOrderByCreatedAtDescIdDesc(userId).stream()
-				.map(favorite -> RecipeSummary.from(favorite.getRecipe())).toList();
+	public PageResponse<RecipeSummary> favoritesOf(Long userId, int page) {
+		return PageResponse.of(pageOf(page, request -> favorites.findByUser_IdAndRecipe_DeletedAtIsNull(userId, request))
+				.map(favorite -> RecipeSummary.from(favorite.getRecipe())));
 	}
 
 	/** Marks a recipe as a favorite of the user. Marking it again changes nothing. False when there is no such recipe. */

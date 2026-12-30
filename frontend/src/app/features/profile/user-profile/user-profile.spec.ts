@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { onePage } from '../../recipes/page.testing';
 import { UserProfile } from './user-profile';
 
 const BAKER = {
@@ -46,7 +47,7 @@ describe('UserProfile', () => {
     await open('baker');
     http.expectOne('/api/profile/baker').flush(BAKER);
     await fixture.whenStable();
-    http.expectOne('/api/profile/baker/recipes').flush([]);
+    http.expectOne('/api/profile/baker/recipes?page=1').flush(onePage([]));
     await fixture.whenStable();
 
     expect(element.querySelector('h2')?.textContent).toBe('baker');
@@ -62,7 +63,7 @@ describe('UserProfile', () => {
     await open('baker');
     http.expectOne('/api/profile/baker').flush(BAKER);
     await fixture.whenStable();
-    http.expectOne('/api/profile/baker/recipes').flush([]);
+    http.expectOne('/api/profile/baker/recipes?page=1').flush(onePage([]));
     await fixture.whenStable();
 
     expect(element.textContent).toContain("baker hasn't published any recipes yet.");

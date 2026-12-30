@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { RecipeSummary } from '../../recipes/recipe.service';
+import { onePage } from '../../recipes/page.testing';
 import { ProfileRecipes } from './profile-recipes';
 
 const recipe = (id: number, title: string, seconds = 5400): RecipeSummary => ({
@@ -39,7 +40,7 @@ describe('ProfileRecipes', () => {
   afterEach(() => http.verify());
 
   async function show(body: RecipeSummary[]) {
-    http.expectOne('/api/profile/chef/recipes').flush(body);
+    http.expectOne('/api/profile/chef/recipes?page=1').flush(onePage(body));
     await fixture.whenStable();
   }
 
@@ -98,9 +99,64 @@ describe('ProfileRecipes', () => {
       statusText: 'No Content',
     });
     await fixture.whenStable();
+    // The page is loaded again, so it stays full and the count is right.
+    http.expectOne('/api/profile/chef/recipes?page=1').flush(onePage([recipe(3, 'Bread')]));
+    await fixture.whenStable();
 
     expect(Array.from(element.querySelectorAll('.title'), (t) => t.textContent)).toEqual(['Bread']);
     expect(deleted).toEqual([4]);
+  });
+
+  const pageOf = (page: number, items: RecipeSummary[]) => ({
+    items,
+    page,
+    totalPages: 2,
+    totalItems: 11,
+  });
+
+  it('should show one page and go to the next and the previous page', async () => {
+    http.expectOne('/api/profile/chef/recipes?page=1').flush(pageOf(1, [recipe(4, 'Pancakes')]));
+    await fixture.whenStable();
+    expect(element.querySelector('.current')?.textContent).toBe('Page 1 of 2');
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Next page"]')!.click();
+    http.expectOne('/api/profile/chef/recipes?page=2').flush(pageOf(2, [recipe(3, 'Bread')]));
+    await fixture.whenStable();
+    expect(element.querySelector('.title')?.textContent).toBe('Bread');
+    expect(element.querySelector('.current')?.textContent).toBe('Page 2 of 2');
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Previous page"]')!.click();
+    http.expectOne('/api/profile/chef/recipes?page=1').flush(pageOf(1, [recipe(4, 'Pancakes')]));
+    await fixture.whenStable();
+    expect(element.querySelector('.title')?.textContent).toBe('Pancakes');
+  });
+
+  it('should show no page controls for a short list', async () => {
+    await show([recipe(4, 'Pancakes')]);
+
+    expect(element.querySelector('app-pager nav')).toBeNull();
+  });
+
+  it('should stay on the same page after a delete, or step back when the page is gone', async () => {
+    fixture.componentRef.setInput('own', true);
+    http.expectOne('/api/profile/chef/recipes?page=1').flush(pageOf(1, [recipe(4, 'Pancakes')]));
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('button[aria-label="Next page"]')!.click();
+    http.expectOne('/api/profile/chef/recipes?page=2').flush(pageOf(2, [recipe(3, 'Bread')]));
+    await fixture.whenStable();
+    answer(true);
+
+    deleteButton('Bread').click();
+    http.expectOne('/api/recipes/3').flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    // That was the only recipe on page 2, so the server answers with the last page that is left.
+    http
+      .expectOne('/api/profile/chef/recipes?page=2')
+      .flush({ items: [recipe(4, 'Pancakes')], page: 1, totalPages: 1, totalItems: 1 });
+    await fixture.whenStable();
+
+    expect(element.querySelector('.title')?.textContent).toBe('Pancakes');
+    expect(element.querySelector('app-pager nav')).toBeNull();
   });
 
   it('should keep the recipe when the author cancels', async () => {
@@ -139,6 +195,8 @@ describe('ProfileRecipes', () => {
     deleteButton('Pancakes').click();
     http.expectOne('/api/recipes/4').flush(null, { status: 404, statusText: 'Not Found' });
     await fixture.whenStable();
+    http.expectOne('/api/profile/chef/recipes?page=1').flush(onePage([]));
+    await fixture.whenStable();
 
     expect(element.querySelector('.recipe')).toBeNull();
     expect(element.querySelector('[role="alert"]')).toBeNull();
@@ -174,7 +232,9 @@ describe('ProfileRecipes', () => {
   });
 
   it('should offer to try again when the recipes cannot be loaded', async () => {
-    http.expectOne('/api/profile/chef/recipes').flush(null, { status: 500, statusText: 'Error' });
+    http
+      .expectOne('/api/profile/chef/recipes?page=1')
+      .flush(null, { status: 500, statusText: 'Error' });
     await fixture.whenStable();
     expect(element.querySelector('[role="alert"]')?.textContent).toContain("couldn't load");
 
@@ -189,7 +249,7 @@ describe('ProfileRecipes', () => {
 
     fixture.componentRef.setInput('username', 'baker');
     await fixture.whenStable();
-    http.expectOne('/api/profile/baker/recipes').flush([]);
+    http.expectOne('/api/profile/baker/recipes?page=1').flush(onePage([]));
     await fixture.whenStable();
 
     expect(element.querySelector('.recipe')).toBeNull();

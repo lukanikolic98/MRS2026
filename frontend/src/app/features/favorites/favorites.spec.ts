@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { onePage } from '../recipes/page.testing';
 import { RecipeSummary } from '../recipes/recipe.service';
 import { Favorites } from './favorites';
 
@@ -37,7 +38,9 @@ describe('Favorites', () => {
 
   it('should list my favorites in the order the server gives and open them', async () => {
     expect(element.querySelector('mat-spinner')).not.toBeNull();
-    http.expectOne('/api/favorites').flush([recipe(4, 'Pancakes'), recipe(3, 'Bread', 5400)]);
+    http
+      .expectOne('/api/favorites?page=1')
+      .flush(onePage([recipe(4, 'Pancakes'), recipe(3, 'Bread', 5400)]));
     await fixture.whenStable();
 
     const items = element.querySelectorAll('li');
@@ -51,7 +54,7 @@ describe('Favorites', () => {
   });
 
   it('should say so when there are no favorites yet', async () => {
-    http.expectOne('/api/favorites').flush([]);
+    http.expectOne('/api/favorites?page=1').flush(onePage([]));
     await fixture.whenStable();
 
     expect(element.textContent).toContain("You haven't marked any favorites yet");
@@ -59,16 +62,55 @@ describe('Favorites', () => {
   });
 
   it('should offer to try again when loading fails', async () => {
-    http.expectOne('/api/favorites').flush(null, { status: 500, statusText: 'Error' });
+    http.expectOne('/api/favorites?page=1').flush(null, { status: 500, statusText: 'Error' });
     await fixture.whenStable();
     expect(element.querySelector('[role="alert"]')?.textContent).toContain(
       "We couldn't load your favorites",
     );
 
     element.querySelector<HTMLButtonElement>('button')!.click();
-    http.expectOne('/api/favorites').flush([recipe(4, 'Pancakes')]);
+    http.expectOne('/api/favorites?page=1').flush(onePage([recipe(4, 'Pancakes')]));
     await fixture.whenStable();
 
     expect(element.querySelectorAll('li').length).toBe(1);
+  });
+
+  it('should show one page and go to the next and the previous page', async () => {
+    http.expectOne('/api/favorites?page=1').flush({
+      items: [recipe(4, 'Pancakes')],
+      page: 1,
+      totalPages: 2,
+      totalItems: 11,
+    });
+    await fixture.whenStable();
+    expect(element.querySelector('.current')?.textContent).toBe('Page 1 of 2');
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Next page"]')!.click();
+    http.expectOne('/api/favorites?page=2').flush({
+      items: [recipe(3, 'Bread')],
+      page: 2,
+      totalPages: 2,
+      totalItems: 11,
+    });
+    await fixture.whenStable();
+    expect(element.querySelector('.title')?.textContent).toBe('Bread');
+    expect(element.querySelector('.current')?.textContent).toBe('Page 2 of 2');
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Previous page"]')!.click();
+    http.expectOne('/api/favorites?page=1').flush({
+      items: [recipe(4, 'Pancakes')],
+      page: 1,
+      totalPages: 2,
+      totalItems: 11,
+    });
+    await fixture.whenStable();
+    expect(element.querySelector('.title')?.textContent).toBe('Pancakes');
+  });
+
+  it('should show no page controls for a short list', async () => {
+    http.expectOne('/api/favorites?page=1').flush(onePage([recipe(4, 'Pancakes')]));
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-pager nav')).toBeNull();
   });
 });

@@ -16,12 +16,13 @@ import { RouterLink } from '@angular/router';
 
 import { formatDuration } from '../../recipes/duration';
 import { DeleteRecipeDialog } from '../../recipes/delete-recipe-dialog/delete-recipe-dialog';
+import { Pager } from '../../../core/pager/pager';
 import { RecipeService, RecipeSummary } from '../../recipes/recipe.service';
 
 /** The published recipes on a profile, the newest first. Opening one shows its page. */
 @Component({
   selector: 'app-profile-recipes',
-  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule, Pager],
   templateUrl: './profile-recipes.html',
   styleUrl: './profile-recipes.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,6 +37,8 @@ export class ProfileRecipes {
 
   protected readonly recipes = signal<RecipeSummary[] | null>(null);
   protected readonly failed = signal(false);
+  protected readonly page = signal(1);
+  protected readonly totalPages = signal(0);
   /** The recipe that is being deleted. Its delete button waits until it is done. */
   protected readonly deleting = signal<number | null>(null);
   protected readonly deleteError = signal('');
@@ -76,17 +79,25 @@ export class ProfileRecipes {
     });
   }
 
+  /** The page is loaded again, so it fills up from the next page and an emptied last page steps back. */
   private removed(id: number): void {
     this.deleting.set(null);
-    this.recipes.update((list) => list?.filter((recipe) => recipe.id !== id) ?? null);
     this.deleted.emit(id);
+    this.load(this.username(), this.page(), false);
   }
 
-  protected load(username = this.username()): void {
-    this.recipes.set(null);
+  protected load(username = this.username(), page = 1, showSpinner = true): void {
+    if (showSpinner) {
+      this.recipes.set(null);
+    }
     this.failed.set(false);
-    this.recipeService.recipesOf(username).subscribe({
-      next: (recipes) => this.recipes.set(recipes),
+    this.recipeService.recipesOf(username, page).subscribe({
+      next: (result) => {
+        this.recipes.set(result.items);
+        // The server answers with the page it really gave, for example the last one.
+        this.page.set(result.page);
+        this.totalPages.set(result.totalPages);
+      },
       error: () => this.failed.set(true),
     });
   }
